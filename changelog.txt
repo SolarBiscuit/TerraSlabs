@@ -1,0 +1,154 @@
+RatSlabs changelog
+==================
+
+## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
+## lines, +1.0.0 only on request) and prepend an entry here.
+
+0.3.0 (2026-12-09)
+Performance, threading and determinism pass. World generation output is unchanged: new chunks get exactly the same
+slabs as with 0.2.5 (checked by a game test against hashes recorded from 0.2.5).
+- Fixed: editing ratslabs-server.toml while the game ran could reclassify blocks on the config watcher thread at the
+  same time as a tag reload on the server or client thread; the two passes could interleave and leave some torches,
+  plants or rails following the old setting and some the new one. Reclassifying is now done one pass at a time, and a
+  config change on a running server is applied between ticks.
+- Fixed: after such a change (or a datapack changing the ratslabs block tags), chunks already drawn kept the old
+  offsets until something else rebuilt them. They are now redrawn at once.
+- Fixed: cornerFill in ratslabs-common.toml was read for every chunk, so editing it mid-game changed generation
+  half-way through a session. Like the other worldgen settings, it now applies from the next world start.
+- Fixed: the first world generation thread to need the slab table could, in a narrow window, replace a freshly built
+  table with an older one. The table is now built once, under a lock.
+- Fixed: a mixed slab being changed could, for one frame, be drawn or tinted with the new bottom half and the old top
+  half (the two halves are now updated together).
+- Fixed: the generated ratslabs:decoration_surfaces tag listed its reused slabs in a different order on every launch
+  (same contents, different file bytes). The generated pack is now byte-identical from launch to launch.
+- Performance: blocks lowered onto slabs whose outline and collision shapes differ (fences, walls, gates, lecterns)
+  rebuilt both moved shapes on almost every collision check; each state now keeps every moved shape it uses.
+- Performance: "is this a bottom/top slab" (asked by every redstone, Alternate Current, rail and crosshair hook about
+  neighbouring blocks) is now a single cached bit per block state instead of a class check plus property lookups,
+  with no extra memory.
+- Performance: Nether and Undergarden slab generation rejects buried and empty cells before any table lookup (about
+  32,000 lookups per chunk before, now only for cells with open air above).
+- Performance: the generated slab data/resource pack is built once instead of on every /reload, world join and F3+T
+  (which also re-read the patched mods' jars each time).
+- Performance: reclassifying blocks after a tag or config load looks tags up once per block instead of once per
+  block state.
+- Performance: fewer allocations when drawing mixed slabs (tinted quads are reused between chunk rebuilds), slab
+  items in inventories, and terrain slab models (compact quad lists); drops and farmland trampling no longer look up
+  registries each time.
+- Known (unchanged from earlier versions): on a chunk seam, whether a slab is placed can depend on whether the
+  neighbouring chunk was decorated first, as with vanilla features that read across chunk borders. Kept as is so
+  generation stays identical to 0.2.5.
+- Checked: RatSlabs uses no off-heap or native memory; its only file handles (extra_sources.json, patched feature
+  files) are always closed. The jar targets Java 17; the game tests pass on Java 17, 21 and 25 with identical
+  worldgen and generated-pack output.
+- Dev: golden worldgen game test (open-sky and Nether-style terrain, corner fill on and off), plus game tests for the
+  slab bits, the shape cache and the generated pack digest. -PrunJavaVersion=21|25 runs the dev runs on that JDK.
+
+0.2.5 (2026-10-29)
+- Fixed: world generation logged thousands of "Requested chunk : x z / Region bounds" errors on C2ME worker threads
+  (7,277 in three minutes of flying into new land), each followed by Structure Essentials' "Feature: null errored
+  during placement". When a plant feature checked whether a block could stand on a terrain slab, the slab check
+  asked the world for the chunk through LevelReader.getChunk(x, z), whose default asks for a FULL chunk. During
+  generation no chunk is FULL yet, so the region refused and the rest of that plant patch was skipped (missing
+  grass/flowers near slabs). The slab check's level view now passes chunk requests straight to the generating
+  region, which answers them the way vanilla does.
+
+0.2.5 (2026-10-30)
+- Fixed: grass, mycelium and podzol slab items (and modded grass slabs with a snowy variant) showed a white,
+  snow-covered top in inventories, hands and creative tabs. The item used the first bottom-slab model it found, which
+  was the snowy one; it now uses the plain slab. Placed slabs were not affected.
+- Slab items whose source block is only tinted as a block (no item colour) now use the block's default colour
+  instead of staying grey.
+- Recipes follow vanilla's ratios: 3 blocks make 6 slabs, a stonecutter makes 2 slabs from 1 block (stone-like
+  blocks only), and 2 slabs stacked in a column make the block back. In RatPack, Quark's Slabs To Blocks already adds
+  that last recipe for every RatSlabs slab, so RatSlabs only adds its own when Quark is not installed.
+- Farmland slabs can no longer be crafted from farmland (creative-only); they come from hoeing, like farmland.
+- Dev: game test for slab recipe outputs.
+
+0.2.4 (2026-10-28)
+- Fixed (with Alternate Current): dust on a slab was also counted as a power source for dust beside the slab, on top
+  of the normal dust-to-dust link. Dust beside a slab could show the wrong power, and two dusts could keep each other
+  powered after the lever was switched off, leaving parts of a line lit or dark until something else updated it.
+  Dust on a slab now only passes power through the normal link, losing one level as usual.
+- Dev: game tests for a line that climbs a slab-on-block step and comes down the side round a corner, built in one
+  go, piece by piece from either end, and with the lever switched off and on again.
+
+0.2.3 (2026-10-28)
+- Fixed: where a slab rail met an ordinary rail at the same height, one end could be drawn half a block above the
+  other, so the track looked raised and clipped into the next piece (very visible with 3D rail packs such as Ray's
+  3D Rails). Two cases: curves on slabs were always drawn half a block down, and so was the foot of a slope on a
+  slab. Both now rise to meet an ordinary rail beside them, as straight slab rails already did. A curve rises
+  gradually round the bend, so each end is level across the track.
+- Fixed: a slab rail rose towards any ordinary rail beside its end, even one that does not join it (a crossing
+  track, a perpendicular straight, a curve leading elsewhere). It now rises only to a rail that runs into it.
+  Both rails at a joint now use the same rule, so their ends always meet. Minecarts are drawn at the corrected
+  heights.
+- Fixed (with Alternate Current, as in RatPack): power stopped at the first slab on a redstone line, and a lever or
+  other component on a slab lit the dust beside it visually but sent no power. Alternate Current replaces vanilla's
+  dust logic, so RatSlabs' vanilla hooks never ran. RatSlabs now also hooks Alternate Current: dust passes power both
+  up and down slab steps, and takes power from components standing on a neighbouring slab. Slabs still don't carry
+  power to anything else.
+- Dev: redstone game tests (dust up and down slab steps, lever on a slab), run with and without Alternate Current.
+
+0.2.2 (2026-10-27)
+- Fixed: UtilitiX highspeed, directional highspeed, reinforced and reinforced piston controller rails would not run
+  onto slab rails. They are built without sloped shapes, so a rail one block up never connected. Minecarts now step
+  up from them onto a rail on a slab, and the flat rail is drawn rising half a block to meet it.
+- Reverted: chests (vanilla and Sophisticated Storage) sit on top of slabs again, as before 0.2.1, so pipes and
+  cables beside them line up.
+- Redstone dust beside a slab connects to a component standing on the slab (repeater, comparator, lever, button,
+  Supplementaries crank, redstone block...), drawn climbing the slab's side, and is powered by it. A repeater or
+  comparator on a slab also takes input from dust below its back side. Dust updates when such a component is
+  placed, removed or switched.
+- Quark redstone randomizer and UtilitiX linked repeater sit on slabs.
+
+0.2.1 (2026-10-27)
+- Fixed: rails on slabs (vanilla, UtilitiX, Everything Is Copper) dropped as soon as a neighbouring block changed,
+  e.g. when placing the next rail or a pressure plate beside them. Rails now accept a bottom slab as support, both
+  underneath and beside the high end of a slope.
+- Fixed: Jade showed the slab instead of a seashell, rail or other block drawn on top of it.
+- Redstone dust climbs the side of a slab to dust on top of it (and from a slab up a full block), drawn at the real
+  half-block or block-and-a-half height.
+- Sit on slabs: chests and ender chests, Sophisticated Storage chests, lecterns, fences, walls, fence gates,
+  Supplementaries cranks and wind vanes. Block-entity renderers (chest lids, lectern books, the vane) move with the
+  block.
+- Full-size machines (Mekanism, Mekanism Generators, Powah, AE2) intentionally keep vanilla behaviour on slabs.
+- The changelog is now changelog.txt.
+
+0.2.0 (2026-10-27)
+- Fixed: slab items showed as full blocks in inventories, hands and creative tabs (the item model handed rendering
+  back to the source block's model).
+- Fixed: a see-through hole for a frame or two when placing a slab into a different slab. The client now shows the
+  mixed slab straight away instead of waiting for the server's block-entity data.
+- Drops come from the source block's own loot table: snow slabs drop snowballs, gravel slabs can drop flint, clay
+  slabs drop clay balls, ice slabs need Silk Touch, grass slabs drop dirt slabs, and other mods' loot modifiers
+  apply. A single slab gets half the items when there are two or more. With Twigs, gravel slabs have a 10% chance
+  to drop a pebble.
+- Hoeing a grass or dirt slab makes a farmland slab (vanilla, Aether, Undergarden). It hydrates, holds crops (drawn
+  on the slab), grows them at normal speed and turns back into a dirt slab when trampled or dry. Coarse and rooted
+  dirt slabs till to dirt slabs; a double slab tills to the full block.
+- Redstone on slabs: dust, repeaters, comparators, pressure plates and floor/ceiling buttons and levers sit on
+  bottom slabs. Dust next to a slab connects to and is powered by dust on top of it.
+- Rails on slabs, including modded rails (UtilitiX): rails on a bottom slab sit half a block lower, and the track
+  joining them slopes over half a block (22.5 degrees) instead of a full block. Minecart physics are unchanged;
+  carts and riders are drawn on the lowered track.
+- Biomes O' Plenty dried salt slab.
+- Let's Do Vinery: its grass, dirt and coarse dirt slab recipes now make RatSlabs' slabs; existing Vinery slabs
+  convert 1:1 in a crafting grid, and plants accept Vinery's slabs as the full blocks.
+- RealmRPG: Fallen Adventurers skeletons generate on worldgen slabs and sit on slabs when placed.
+
+0.1.0 (2026-10-27)
+First version, replacing Terrain Slabs / Slabs + DoubleSlabs + Torch Slabs Renewed + KleeSlabs with one mod.
+
+- Terrain slabs for vanilla overworld, nether and end terrain, Biomes O' Plenty, Atmospheric, The Aether, Deep Aether,
+  The Undergarden and Twigs (each only when that mod is installed). Models are cut from the source block's own model at
+  load time, so modded textures, grass overlays and resource packs carry over. Grass-like slabs spread and decay like
+  their full blocks; sand and gravel slabs fall. More blocks can be added in `config/ratslabs/extra_sources.json`.
+- Worldgen: one feature per chunk places slabs at the foot of one-block terrain steps (Overworld, Nether, End, Aether,
+  Undergarden; each can be switched off in `ratslabs-common.toml`). Reuses existing slabs for stones that have them.
+- Torches, lanterns, candles, chains, rods, flower pots, carpets, plants, Twigs pebbles/twigs/seashells, Ecologics and
+  Beach Party shells, Glow Sticks and Additional Lights sit on bottom slabs and hang under top slabs, including modded
+  subclasses. No extra block states. Tags `ratslabs:lowers_on_slabs`, `raises_under_slabs`, `stacks_on_slabs`,
+  `never_offset` adjust this.
+- Mixed slabs: place any slab into the free half of a different single slab.
+- Half-breaking of double, mixed and Quark vertical slabs, with a half outline (`halfBreakMode` server option).

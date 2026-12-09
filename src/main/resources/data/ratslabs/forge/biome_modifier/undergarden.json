@@ -1,0 +1,7 @@
+{
+  "type": "ratslabs:gated_features",
+  "biomes": "#undergarden:is_undergarden",
+  "features": "ratslabs:terrain_slabs",
+  "step": "fluid_springs",
+  "dimension": "undergarden"
+}

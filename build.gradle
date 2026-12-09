@@ -1,0 +1,152 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+group = mod_group_id
+version = "${minecraft_version}-${mod_version}"
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', ''
+            property 'forge.logging.console.level', 'info'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            // RatPack runs Alternate Current, which replaces vanilla dust logic; its mixins are not picked up from the
+            // deobfuscated jar on their own, so name the config here.
+            args '--mixin.config', 'alternate-current.mixins.json'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+        }
+
+        server {
+            args '--nogui'
+        }
+
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    // Forge 1.20.1 reads mixin configs from the MixinConfigs manifest attribute, not mods.toml.
+    config "${mod_id}.mixins.json"
+}
+
+jarJar.enable()
+
+repositories {
+    mavenCentral()
+    // libs/ holds RatPack 2.9 jars that compat mixins are compiled against; nothing there is bundled.
+    flatDir {
+        dirs 'libs'
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
+        jarJar.ranged(it, "[${mixinextras_version},)")
+    }
+
+    // Compat mixin targets (only their own classes are referenced; never bundled or run in dev).
+    compileOnly files("libs/alternate_current-mc1.20-1.7.0.jar")
+    // Dev runs include it so the redstone game tests cover RatPack's setup.
+    runtimeOnly fg.deobf("local:alternate_current:mc1.20-1.7.0")
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version, forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+def manifestAttributes = [
+        'Specification-Title'     : mod_id,
+        'Specification-Vendor'    : mod_authors,
+        'Specification-Version'   : '1',
+        'Implementation-Title'    : mod_name,
+        'Implementation-Version'  : mod_version,
+        'Implementation-Vendor'   : mod_authors,
+        'MixinConfigs'            : "${mod_id}.mixins.json",
+]
+
+tasks.named('jar', Jar).configure {
+    archiveClassifier = 'slim'
+    from('LICENSE') {
+        rename { "LICENSE_${mod_id}" }
+    }
+    manifest {
+        attributes(manifestAttributes)
+    }
+
+    finalizedBy 'reobfJar'
+}
+
+// The jarJar output (with MixinExtras nested) is the jar to install.
+tasks.named('jarJar', Jar).configure {
+    archiveClassifier = ''
+    from('LICENSE') {
+        rename { "LICENSE_${mod_id}" }
+    }
+    manifest {
+        attributes(manifestAttributes)
+    }
+
+    finalizedBy 'reobfJarJar'
+}
+
+reobf {
+    jarJar {}
+}
+
+tasks.named('build').configure {
+    dependsOn 'jarJar'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// Opt-in: launch the dev runs (runGameTestServer, runServer, runClient) on another JDK, e.g. -PrunJavaVersion=21 or
+// -PrunJavaVersion=25, to check the mod on the Java versions packs run it on. The jar is still compiled for Java 17.
+if (project.hasProperty('runJavaVersion')) {
+    def runJava = JavaLanguageVersion.of(project.property('runJavaVersion').toString().toInteger())
+    tasks.withType(JavaExec).matching { it.name.startsWith('run') }.configureEach {
+        javaLauncher = javaToolchains.launcherFor { languageVersion = runJava }
+    }
+}
