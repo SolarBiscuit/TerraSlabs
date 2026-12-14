@@ -1,8 +1,36 @@
-RatSlabs changelog
-==================
+TerraSlabs changelog (formerly RatSlabs)
+========================================
 
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
+
+0.4.0 (2026-12-10)
+RatSlabs is now TerraSlabs: mod id terraslabs, package com.solarbiscuit.terraslabs, jar terraslabs-1.20.1-<version>.jar.
+Existing worlds, items and settings carry over on their own; nothing needs converting by hand. Terrain slabs now
+generate in every dimension by default, including modded ones.
+- Rename: every block, item and block entity id moved from ratslabs:* to terraslabs:* (for example
+  terraslabs:grass_slab). Old ratslabs:* ids still resolve: placed and worldgen slabs, mixed slabs (both halves) and
+  slabs in inventories and chests load as their terraslabs versions, and /give or datapacks naming ratslabs:* still
+  work. Lang keys are now block.terraslabs.*, the block tags terraslabs:*, the generated pack terraslabs_generated.
+- Config: ratslabs-common.toml, ratslabs-client.toml, each world's serverconfig/ratslabs-server.toml and
+  config/ratslabs/extra_sources.json are copied into their terraslabs files the first time 0.4.0 runs, and the old
+  files are renamed to *.migrated.
+- Changed: generation is decided per dimension instead of per biome tag. The overworld/nether/end/aether/undergarden
+  toggles are replaced by worldgen.enabled (master switch) and worldgen.disabledDimensions (dimension ids to skip;
+  empty by default). Old toggles that were off become entries in the list.
+- Fixed: Biomes O' Plenty's End biomes (End Corruption, End Reef, End Wilds) got no slabs, because BoP does not add
+  them to #minecraft:is_end; their algal, null and unmapped end stone slabs now generate.
+- New dimensions (no per-dimension file needed any more): Deeper and Darker's Otherside, MythicBotany's Alfheim,
+  Rats' Ratlantis, Voidscape's Void (its vanilla-block biomes), Ad Astra's planets, and any other modded dimension.
+- New slabs: sculk; Deeper and Darker echo soil, sculk grime, gloomy sculk, blooming sculk stone; Atmospheric
+  crustose; Ad Astra moon sand, mars sand, venus sand, venus sandstone, permafrost.
+- Worldgen reuses the existing slabs of Deeper and Darker sculk stone and gloomslate, Atmospheric ivory, peach,
+  persimmon and saffron travertine, Botania livingrock, and Ad Astra moon, mars, venus, mercury and glacio stone.
+- Ad Astra support follows its 1.20.1 source code and has not been tested in game (it is not in RatPack 2.9).
+- Unbreakable blocks never get a slab, even from extra_sources.json (Voidscape's thunderrock, thunder nylium and null
+  black are unbreakable on purpose and are skipped).
+- Worldgen output for vanilla terrain is unchanged apart from the namespace (golden hashes re-recorded from 0.2.5 with
+  ids mapped ratslabs: -> terraslabs:).
 
 0.3.0 (2026-12-09)
 Performance, threading and determinism pass. World generation output is unchanged: new chunks get exactly the same

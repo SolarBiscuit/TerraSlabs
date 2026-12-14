@@ -23,7 +23,7 @@ license = "${mod_license}"
   ordering = "NONE"
   side = "BOTH"
 
-# Optional: terrain blocks from these mods get slabs. AFTER makes their blocks exist when RatSlabs registers its own.
+# Optional: terrain blocks from these mods get slabs. AFTER makes their blocks exist when TerraSlabs registers its own.
 [[dependencies.${mod_id}]]
   modId = "biomesoplenty"
   mandatory = false
@@ -54,6 +54,20 @@ license = "${mod_license}"
 
 [[dependencies.${mod_id}]]
   modId = "undergarden"
+  mandatory = false
+  versionRange = "*"
+  ordering = "AFTER"
+  side = "BOTH"
+
+[[dependencies.${mod_id}]]
+  modId = "deeperdarker"
+  mandatory = false
+  versionRange = "*"
+  ordering = "AFTER"
+  side = "BOTH"
+
+[[dependencies.${mod_id}]]
+  modId = "ad_astra"
   mandatory = false
   versionRange = "*"
   ordering = "AFTER"

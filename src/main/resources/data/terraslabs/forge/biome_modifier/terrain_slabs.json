@@ -1,0 +1,8 @@
+{
+  "type": "terraslabs:gated_features",
+  "biomes": {
+    "type": "forge:any"
+  },
+  "features": "terraslabs:terrain_slabs",
+  "step": "fluid_springs"
+}

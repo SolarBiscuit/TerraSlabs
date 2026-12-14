@@ -1,7 +1,0 @@
-{
-  "type": "ratslabs:gated_features",
-  "biomes": "#minecraft:is_overworld",
-  "features": "ratslabs:terrain_slabs",
-  "step": "fluid_springs",
-  "dimension": "overworld"
-}

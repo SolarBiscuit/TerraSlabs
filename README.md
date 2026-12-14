@@ -1,0 +1,120 @@
+# TerraSlabs
+
+TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the ground steps up by one block, a matching slab fills the step, so hills, beaches and Nether floors become slopes you can walk up without jumping. It works in vanilla **and modded** terrain, and torches, plants, rails and redstone sit properly on the slabs.
+
+> **Minecraft 1.20.1, Forge 47.x.** Needed on both the client and the server. No other mods are required. Slabs generate in new chunks only; terrain you have already explored stays as it is.
+
+## Features
+
+### Terrain
+
+- **Slabs for natural blocks.** Grass, dirt, sand, gravel, snow, mud, terracotta, netherrack, nylium, soul sand, end stone and more: 47 terrain slabs with vanilla alone. Stone, sandstone and other blocks that already have a slab use that one.
+- **Every dimension.** The Overworld, Nether, End and modded dimensions all get slabs. You can switch off any dimension or block in the config.
+- **Your resource pack still applies.** Slab models are cut from the full block's own model, so textures, grass overlays and biome colours match.
+- **They behave like the real block.** Grass slabs spread and die back, sand and gravel slabs fall, and a hoe turns grass and dirt slabs into farmland slabs that grow crops.
+- **Sensible drops.** Drops follow the full block's own loot table: snow slabs give snowballs, gravel slabs can give flint, and ice slabs need Silk Touch.
+
+### Building
+
+- **Mixed slabs.** Put two different slabs in the same block space, from any mod.
+- **Break one half.** Breaking a double or mixed slab removes only the half you are looking at, and the outline shows which one.
+
+### Things on slabs
+
+- **Lights and decoration.** Torches, lanterns, candles, flower pots, carpets, fences, walls and lecterns sit on bottom slabs. Lanterns and chains hang from top slabs.
+- **Plants.** Grass, flowers, mushrooms, sugar cane and cactus sit on the slab instead of floating above it.
+- **Rails.** Track on a slab sits half a block lower and slopes gently to meet the next rail.
+- **Redstone.** Dust, repeaters, comparators, buttons, levers and pressure plates work on slabs, and dust climbs up and down slab steps.
+
+## Mod compatibility
+
+**Modded terrain gets its own slabs, with no add-ons or data packs.** With the first seven mods below installed, TerraSlabs goes from 47 terrain slabs to 83. It also places the slabs those mods already have, such as depthrock and holystone.
+
+| Mod | Terrain covered |
+|---|---|
+| **Biomes O' Plenty** | Origin grass; white, orange, black and mossy black sand and their sandstones; dried salt, brimstone, flesh, and the algal, null and unmapped end stones |
+| **Atmospheric** | Arid and red arid sand and sandstone, crustose, all four travertines |
+| **The Aether** | Aether grass, enchanted grass, dirt and farmland, quicksoil, holystone, icestone |
+| **Deep Aether** | Golden Heights grass, coarse dirt, mud, packed mud, moss, nimbus stone |
+| **The Undergarden** | Deepturf (also frozen and ashen), deepsoil, coarse deepsoil and farmland, sediment, depthrock, shiverstone |
+| **Deeper and Darker** | Echo soil, sculk grime, gloomy sculk, sculk stone, blooming sculk stone, gloomslate |
+| **Twigs** | Silt, rocky dirt, rhyolite, schist, bloodstone, calcite, tuff |
+| **Quark** | Jasper, limestone, shale, myalite, permafrost, soul sandstone |
+| **Botania** | Livingrock, including in MythicBotany's Alfheim |
+| **Ad Astra** | Moon, Mars, Venus, Mercury and Glacio terrain. *Written from Ad Astra's source code and not yet tested in game.* |
+
+Other supported mods:
+
+| Mod | What works |
+|---|---|
+| **Alternate Current** | Redstone dust carries power up and down slab steps |
+| **UtilitiX, Everything Is Copper** | Their rails sit on slabs and join normal track |
+| **Quark** | Vertical slabs break one half at a time |
+| **Let's Do Vinery** | Vinery's grass, dirt and coarse dirt slab recipes make TerraSlabs slabs, and old Vinery slabs convert one for one |
+| **Supplementaries, Twigs, Ecologics, Beachparty, Glow Sticks, Additional Lights** | Their small decorations and lights sit on slabs |
+| **Jade** | Shows the block you are looking at, not the slab under it |
+| **Embeddium-based renderers** | Blocks on slabs are drawn at the right height |
+
+To add slabs for another mod's blocks, list them in `config/terraslabs/extra_sources.json`.
+
+## Performance
+
+TerraSlabs takes about **0.05 ms per Overworld chunk** to place its slabs.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SolarBiscuit/TerraSlabs/master/docs/img/terraslabs-benchmark.png" alt="Bar chart of the cost of TerraSlabs against Countered's Terrain Slabs; the same figures are in the table below" width="90%">
+</p>
+
+| Metric | TerraSlabs 0.4.0 | Countered's Terrain Slabs 4.1.2-beta |
+|---|---|---|
+| **Slab generation, Overworld** | **0.048 ms** per chunk | 4.92 ms per chunk |
+| **Slab generation, Nether** | **0.61 ms** per chunk | 4.30 ms per chunk |
+| **Time per slab placed**, Overworld / Nether | **3.6 / 4.7 µs** | 22 / 29 µs |
+| **Slabs on the Overworld surface**, 1,681 chunks | **about 22,400** | about 14,350 |
+| **Slabs in the Overworld**, all heights | 13 per chunk | 220 per chunk |
+| **Block states added** | **374** | 1,770 |
+| **Memory added after startup** | **9.3 MB** | 33.8 MB, with its required library Architectury |
+
+**The two mods do different jobs underground.** Countered's also places slabs in Overworld caves and on ceilings. TerraSlabs covers the surface in open-sky dimensions, and the floors in dimensions with a roof, such as the Nether. That is part of why it is faster, so the table also gives the time per slab. If you want slabs in Overworld caves, Countered's has them and TerraSlabs does not.
+
+### In modded dimensions
+
+Terrain slabs generated in the same 441 chunks of each dimension, with the same mods installed and no compatibility add-ons:
+
+| Dimension | TerraSlabs | Countered's Terrain Slabs |
+|---|---|---|
+| **The Aether** | **18,417** | 0 |
+| **The Undergarden** | **111,265** | 0 |
+| **The Otherside** (Deeper and Darker) | **69,020** | 0 |
+
+<details>
+<summary>How this was measured</summary>
+
+- Dedicated Forge 47.4.23 server on Java 25 with a 6 GB heap and a Ryzen 7 5800X3D. Both mods ran separately on the same seed with their default settings.
+- Cost figures are the mean of three runs per mod, in rotated order, with only the slab mod, its required libraries and Chunky installed. The modded-dimension counts come from one run per mod.
+- Generation time is Java Flight Recorder's timing of each mod's slab feature over 1,849 chunks per dimension, after a warm-up. Across the three runs TerraSlabs ranged from 0.031 to 0.062 ms in the Overworld and 0.50 to 0.71 ms in the Nether; Countered's ranged from 4.08 to 6.33 ms and 3.85 to 4.66 ms.
+- Slabs were counted in the saved world files. Slabs that belong to vanilla structures are left out.
+- Block states and memory are compared with the same server without a slab mod, after a full garbage collection.
+- Another program was running on the PC, and total world generation time varied too much between runs to compare, so no figure is given for it. Frame rate was not measured.
+
+</details>
+
+## Configuration
+
+| File | Options |
+|---|---|
+| `config/terraslabs-common.toml` | World generation: on or off, dimensions to skip, blocks to skip, and whether inside corners are filled |
+| `serverconfig/terraslabs-server.toml` (per world) | Half-breaking, mixed slabs, lights on slabs, plants on slabs, falling slabs |
+| `config/terraslabs-client.toml` | The half-slab outline |
+
+## Coming from RatSlabs
+
+TerraSlabs is the new name of RatSlabs. Existing worlds, items and settings carry over on their own.
+
+## Licence
+
+TerraSlabs is licensed under the **MIT** licence ([`LICENSE`](https://github.com/SolarBiscuit/TerraSlabs/blob/master/LICENSE)). Copyright (c) 2026 SolarBiscuit. It is an independent project, not affiliated with Mojang Studios, Microsoft, Minecraft Forge, Countered or the authors of the mods it works with.
+
+## Reporting issues
+
+Please use the [TerraSlabs issue tracker](https://github.com/SolarBiscuit/TerraSlabs/issues), and include the TerraSlabs version, your mod list and `latest.log`.

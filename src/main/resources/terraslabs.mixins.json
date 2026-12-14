@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.solarbiscuit.terraslabs.mixin",
+  "plugin": "com.solarbiscuit.terraslabs.mixin.TerraSlabsMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "terraslabs.refmap.json",
+  "mixins": [
+    "AbstractMinecartMixin",
+    "BaseRailBlockMixin",
+    "BlockStateBaseMixin",
+    "DiodeBlockMixin",
+    "EntityMixin",
+    "LevelMixin",
+    "RedStoneWireBlockMixin",
+    "compat.AlternateCurrentConnectionsMixin",
+    "compat.AlternateCurrentNodeAccessor",
+    "compat.AlternateCurrentWireHandlerMixin"
+  ],
+  "client": [
+    "client.BlockEntityRenderDispatcherMixin",
+    "client.ClientLevelMixin",
+    "compat.JadeRayTracingMixin",
+    "compat.SodiumBlockRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

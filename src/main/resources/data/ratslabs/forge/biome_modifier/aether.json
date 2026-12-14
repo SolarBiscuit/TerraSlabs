@@ -1,7 +1,0 @@
-{
-  "type": "ratslabs:gated_features",
-  "biomes": "#aether:is_aether",
-  "features": "ratslabs:terrain_slabs",
-  "step": "fluid_springs",
-  "dimension": "aether"
-}
