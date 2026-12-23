@@ -4,7 +4,9 @@ import net.minecraftforge.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.service.MixinService;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 
@@ -13,9 +15,10 @@ public final class TerraSlabsMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.endsWith(".compat.SodiumBlockRendererMixin")) {
+        if (mixinClassName.contains(".compat.Sodium")) {
             LoadingModList mods = LoadingModList.get();
-            return mods != null && SODIUM_FORKS.stream().anyMatch(id -> mods.getModFileById(id) != null);
+            return mods != null && SODIUM_FORKS.stream().anyMatch(id -> mods.getModFileById(id) != null)
+                    && (!mixinClassName.endsWith("ContextMixin") || hasMethod(targetClassName, "localSlice"));
         }
         if (mixinClassName.contains(".compat.AlternateCurrent")) {
             LoadingModList mods = LoadingModList.get();
@@ -26,6 +29,14 @@ public final class TerraSlabsMixinPlugin implements IMixinConfigPlugin {
             return mods != null && mods.getModFileById("jade") != null;
         }
         return true;
+    }
+
+    private static boolean hasMethod(String className, String method) {
+        try {
+            return MixinService.getService().getBytecodeProvider().getClassNode(className).methods.stream().anyMatch(m -> m.name.equals(method));
+        } catch (ClassNotFoundException | IOException e) {
+            return false;
+        }
     }
 
     @Override

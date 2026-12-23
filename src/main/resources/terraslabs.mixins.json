@@ -20,7 +20,9 @@
   "client": [
     "client.BlockEntityRenderDispatcherMixin",
     "client.ClientLevelMixin",
+    "client.ModelBlockRendererMixin",
     "compat.JadeRayTracingMixin",
+    "compat.SodiumBlockRenderContextMixin",
     "compat.SodiumBlockRendererMixin"
   ],
   "injectors": {

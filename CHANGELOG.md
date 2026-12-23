@@ -4,6 +4,20 @@ TerraSlabs changelog (formerly RatSlabs)
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
 
+0.5.0 (2026-12-14)
+Fences follow slab steps: the line no longer breaks, or links up half a block out, where it steps onto a slab.
+- New: a fence on the ground connects to the fence standing on the slab beside it, and the rails between them slant to
+  meet (half the step from each side). Stacked fences pair up layer by layer, so every rail runs with the ground.
+- Fence gates cannot slant, so a fence beside a gate at a step covers the whole half block itself.
+- Works with Diagonal Fences, including its diagonal rails. The mod is not required.
+- Fixed: single fences either side of a slab step never connected, leaving a gap a player could walk through.
+- Fixed: with Xenon and other Embeddium-based renderers, stacks of three or more fences, walls, cane and similar on a
+  slab were drawn half a block too high above a chunk section border.
+- Fixed: the upper part of such a stack was not redrawn when the slab under it was placed, broken or replaced.
+- No new block states or saved data. Fences already in a world keep their old connections, drawn slanted so they meet,
+  until a fence, gate, wall or slab beside them changes.
+- Not changed: the outline and collision of slanted rails stay level, and walls still meet at different heights.
+
 0.4.0 (2026-12-10)
 RatSlabs is now TerraSlabs: mod id terraslabs, package com.solarbiscuit.terraslabs, jar terraslabs-1.20.1-<version>.jar.
 Existing worlds, items and settings carry over on their own; nothing needs converting by hand. Terrain slabs now
@@ -141,7 +155,7 @@ slabs as with 0.2.5 (checked by a game test against hashes recorded from 0.2.5).
   Supplementaries cranks and wind vanes. Block-entity renderers (chest lids, lectern books, the vane) move with the
   block.
 - Full-size machines (Mekanism, Mekanism Generators, Powah, AE2) intentionally keep vanilla behaviour on slabs.
-- The changelog is now changelog.txt.
+- The changelog is now CHANGELOG.md.
 
 0.2.0 (2026-10-27)
 - Fixed: slab items showed as full blocks in inventories, hands and creative tabs (the item model handed rendering

@@ -9,7 +9,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -74,10 +73,10 @@ public abstract class BlockStateBaseMixin implements SlabSupportState {
 
     @ModifyReturnValue(method = "updateShape", at = @At("RETURN"))
     private BlockState terraslabs$updateShape(BlockState result, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        if (terraslabs$unsupported() || !(result.isAir() || result.getBlock() instanceof LiquidBlock)) {
+        if (terraslabs$unsupported()) {
             return result;
         }
-        return SlabSupport.keepOnSlab(asState(), result, direction, neighbor, level, pos);
+        return SlabSupport.afterUpdateShape(asState(), result, direction, neighbor, level, pos);
     }
 
     /** Drawn half a block lower/higher; vanilla and Sodium-based renderers both read this. */

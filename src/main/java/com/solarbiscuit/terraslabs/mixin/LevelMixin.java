@@ -1,5 +1,6 @@
 package com.solarbiscuit.terraslabs.mixin;
 
+import com.solarbiscuit.terraslabs.support.SlabFences;
 import com.solarbiscuit.terraslabs.support.SlabSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,12 +14,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Dust beside a slab connects to a power source standing on the slab, which is diagonal to it, so it never hears about
- * that source being placed, removed or switched. Tell it. Only runs when a power source changes (a cached flag).
- */
+/** Updates for blocks that connect past a slab step to a block diagonal to them, which vanilla never notifies. */
 @Mixin(Level.class)
 public abstract class LevelMixin {
+    /** Fences pair up a cell higher or lower at a slab step. Returns at once unless a slab, fence, gate or wall changed. */
+    @Inject(method = "markAndNotifyBlock", at = @At("TAIL"), remap = false)
+    private void terraslabs$reshapeFences(BlockPos pos, LevelChunk chunk, BlockState oldState, BlockState newState, int flags, int recursion,
+                                          CallbackInfo ci) {
+        if (((Level) (Object) this).isClientSide) {
+            SlabSupport.redrawStack((Level) (Object) this, pos, oldState, newState);
+        }
+        SlabFences.onBlockChanged((Level) (Object) this, pos, oldState, newState, flags, recursion);
+    }
+
+    /**
+     * Dust beside a slab connects to a power source standing on the slab, so it never hears about that source being
+     * placed, removed or switched. Tell it. Only runs when a power source changes (a cached flag).
+     */
     @Inject(method = "markAndNotifyBlock", at = @At("TAIL"), remap = false)
     private void terraslabs$notifyDustBesideSlab(BlockPos pos, LevelChunk chunk, BlockState oldState, BlockState newState, int flags, int recursion,
                                                CallbackInfo ci) {

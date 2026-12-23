@@ -12,6 +12,7 @@ import com.solarbiscuit.terraslabs.support.SlabSupport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.item.ItemColors;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockModelShaper;
@@ -22,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RedStoneWireBlock;
@@ -50,6 +52,7 @@ public final class TerraSlabsClient {
         modBus.addListener(TerraSlabsClient::onBlockColors);
         modBus.addListener(TerraSlabsClient::onItemColors);
         MinecraftForge.EVENT_BUS.addListener(TerraSlabsClient::onHighlight);
+        SlabSupport.setFullView(TerraSlabsClient::fullView);
         // A reclassify that changes which blocks are offset (config reload, a datapack changing the tags) must re-mesh
         // loaded chunks, or they keep the old offsets until something else rebuilds them. Runs on the render thread.
         SlabSupport.setChangeListener(() -> {
@@ -60,6 +63,19 @@ public final class TerraSlabsClient {
                 }
             });
         });
+    }
+
+    /** Sodium forks' mesher views: WorldSlice and the wrapper generated around it. */
+    private static final ClassValue<Boolean> BOUNDED_VIEW = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return type.getName().contains("WorldSlice");
+        }
+    };
+
+    private static BlockGetter fullView(BlockGetter level) {
+        ClientLevel full = Minecraft.getInstance().level;
+        return full != null && BOUNDED_VIEW.get(level.getClass()) ? full : level;
     }
 
     private static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {

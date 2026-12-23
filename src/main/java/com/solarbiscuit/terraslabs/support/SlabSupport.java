@@ -13,6 +13,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
@@ -33,6 +34,7 @@ import org.slf4j.Logger;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * Lets torches, lanterns, candles, plants, pebbles and shells sit on bottom slabs (drawn and collided half a block
@@ -43,7 +45,8 @@ import java.util.Map;
  * ({@link #SUPPORT_MASK}) are the support kind and are zero for every block that cannot sit on or hang from a slab, so
  * the hooks return at once for those. The next two bits ({@link #BOTTOM_SLAB}, {@link #TOP_SLAB}) cache whether the
  * state is a bottom or top slab, which almost every hook asks about its neighbours; they replace an instanceof check and
- * one or two property map lookups with one field read, and cost no memory (they share the byte).
+ * one or two property map lookups with one field read, and cost no memory (they share the byte). {@link #FENCE} does the
+ * same for fences.
  *
  * <p>Threading: the byte is written only by {@link #initSlabFlags()} and {@link #reclassify()}, which hold one lock, so
  * two passes (server thread, client thread, config watcher thread, network thread) never interleave. Readers on other
@@ -68,6 +71,11 @@ public final class SlabSupport {
     public static final byte BOTTOM_SLAB = 0x10;
     /** Cached: the state is a top slab (slab_type=top). */
     public static final byte TOP_SLAB = 0x20;
+    /** Cached: a lowering FenceBlock, whose connections and rails SlabFences adjusts. */
+    public static final byte FENCE = 0x40;
+
+    /** {@link #slabBelow}: not standing on a slab. */
+    public static final int NO_SLAB = Integer.MIN_VALUE;
 
     private static final Object LOCK = new Object();
     /** Shape cache marker for states whose shapes are built anew on each call (never cached again). */
@@ -75,7 +83,7 @@ public final class SlabSupport {
     /** Distinct (shape, direction) pairs cached per state before giving up on it. */
     private static final int MAX_CACHED_SHAPES = 8;
 
-    private static final int MAX_STACK = 16;
+    static final int MAX_STACK = 16;
 
     public static final TagKey<net.minecraft.world.level.block.Block> LOWERS = tag("lowers_on_slabs");
     public static final TagKey<net.minecraft.world.level.block.Block> RAISES = tag("raises_under_slabs");
@@ -101,6 +109,8 @@ public final class SlabSupport {
     private static volatile Map<net.minecraft.world.level.block.Block, BlockState> equivalents = Map.of();
     /** Run after a reclassify changed any state, from whatever thread did it (the client uses it to re-mesh chunks). */
     private static volatile Runnable changeListener;
+    /** Client: swaps a chunk mesher's bounded view of the world for the whole level. See {@link #fullView}. */
+    private static volatile UnaryOperator<BlockGetter> fullView = UnaryOperator.identity();
 
     private SlabSupport() {
     }
@@ -112,6 +122,18 @@ public final class SlabSupport {
     /** The support kind bits of a state (0 for blocks that never sit on or hang from slabs). */
     public static byte kind(BlockState state) {
         return (byte) (((SlabSupportState) state).terraslabs$flags() & SUPPORT_MASK);
+    }
+
+    public static void setFullView(UnaryOperator<BlockGetter> view) {
+        fullView = view;
+    }
+
+    /**
+     * Sodium-based meshers see only two blocks past the chunk section they build and read air beyond, so a tall stack
+     * crossing a section border would lose sight of its slab. For reads that may be further away than that.
+     */
+    static BlockGetter fullView(BlockGetter level) {
+        return fullView.apply(level);
     }
 
     public static void setChangeListener(Runnable listener) {
@@ -136,7 +158,7 @@ public final class SlabSupport {
                 for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                     SlabSupportState s = (SlabSupportState) state;
                     byte flags = s.terraslabs$flags();
-                    s.terraslabs$setFlags((byte) ((flags & SUPPORT_MASK) | slabFlags(state)));
+                    s.terraslabs$setFlags((byte) ((flags & (SUPPORT_MASK | FENCE)) | slabFlags(state)));
                 }
             }
         }
@@ -170,9 +192,10 @@ public final class SlabSupport {
             boolean byFacing = holder.is(BY_FACING);
             BlockTagFlags tags = new BlockTagFlags(holder.is(NEVER), holder.is(STACKS), byFacing, holder.is(LOWERS), holder.is(RAISES),
                     byFacing ? block.getStateDefinition().getProperty("facing") : null);
+            boolean fence = block instanceof FenceBlock;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 byte kind = classify(state, tags, lights, plants);
-                byte flags = (byte) (kind | slabFlags(state));
+                byte flags = (byte) (kind | slabFlags(state) | (fence && (kind & LOWER) != 0 ? FENCE : 0));
                 SlabSupportState s = (SlabSupportState) state;
                 if (s.terraslabs$flags() != flags) {
                     s.terraslabs$setFlags(flags);
@@ -322,22 +345,30 @@ public final class SlabSupport {
     }
 
     public static boolean isLowered(BlockGetter level, BlockPos pos, byte kind) {
+        return slabBelow(level, pos, kind) != NO_SLAB;
+    }
+
+    /** The y of the bottom slab a lowered block (or the stack it is part of) stands on, or NO_SLAB. */
+    static int slabBelow(BlockGetter level, BlockPos pos, byte kind) {
         if ((kind & LOWER) == 0) {
-            return false;
+            return NO_SLAB;
         }
         BlockPos.MutableBlockPos cursor = pos.mutable();
         for (int i = 0; i < MAX_STACK; i++) {
             BlockState below = level.getBlockState(cursor.move(Direction.DOWN));
             if (isBottomSlab(below)) {
-                return true;
+                return cursor.getY();
             }
             byte belowKind = kind(below);
             if ((kind & STACK) == 0 || (belowKind & LOWER) == 0) {
-                return false;
+                return NO_SLAB;
             }
             kind = belowKind;
+            if (i == 0) {
+                level = fullView(level);
+            }
         }
-        return false;
+        return NO_SLAB;
     }
 
     public static boolean isRaised(BlockGetter level, BlockPos pos, byte kind) {
@@ -355,6 +386,9 @@ public final class SlabSupport {
                 return false;
             }
             kind = aboveKind;
+            if (i == 0) {
+                level = fullView(level);
+            }
         }
         return false;
     }
@@ -369,6 +403,26 @@ public final class SlabSupport {
             return -0.5;
         }
         return isRaised(level, pos, kind) ? 0.5 : 0;
+    }
+
+    /**
+     * Client: a slab or stacked block changed, which moves everything stacked on it. Only the sections around the change
+     * are re-meshed by themselves, so ask for the top of the stack as well.
+     */
+    public static void redrawStack(Level level, BlockPos pos, BlockState oldState, BlockState newState) {
+        byte flags = (byte) (((SlabSupportState) oldState).terraslabs$flags() | ((SlabSupportState) newState).terraslabs$flags());
+        if ((flags & (BOTTOM_SLAB | STACK)) == 0 || (oldState.getBlock() == newState.getBlock() && isBottomSlab(oldState) == isBottomSlab(newState))) {
+            return;
+        }
+        BlockPos.MutableBlockPos top = pos.mutable();
+        int height = 0;
+        while (height < MAX_STACK && (kind(level.getBlockState(top.move(Direction.UP))) & LOWER) != 0) {
+            height++;
+        }
+        if (height > 1) {
+            BlockState state = level.getBlockState(top.move(Direction.DOWN));
+            level.sendBlockUpdated(top, state, state, 0);
+        }
     }
 
     // ---- hooks -----------------------------------------------------------------------------------------------------
@@ -393,11 +447,19 @@ public final class SlabSupport {
         return false;
     }
 
+    /** updateShape ran on a block that can sit on or hang from slabs. */
+    public static BlockState afterUpdateShape(BlockState state, BlockState result, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos) {
+        if ((((SlabSupportState) result).terraslabs$flags() & FENCE) != 0) {
+            return SlabFences.connect(result, level, pos);
+        }
+        return result.isAir() || result.getBlock() instanceof LiquidBlock ? keepOnSlab(state, result, direction, neighbor, level, pos) : result;
+    }
+
     /**
      * updateShape turned the block into air because its support "can't" hold it. If that support is a slab it rests on
      * and the block survives there, keep it.
      */
-    public static BlockState keepOnSlab(BlockState state, BlockState result, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos) {
+    private static BlockState keepOnSlab(BlockState state, BlockState result, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos) {
         byte kind = kind(state);
         boolean support = (direction == Direction.DOWN && (kind & LOWER) != 0 && isBottomSlab(neighbor))
                 || (direction == Direction.UP && (kind & RAISE) != 0 && isTopSlab(neighbor));
