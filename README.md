@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/terraslabs-banner.png" alt="TerraSlabs: natural terrain slabs for Minecraft Forge 1.20.1" width="100%">
+</p>
+
 # TerraSlabs
 
 TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the ground steps up by one block, a matching slab fills the step, so hills, beaches and Nether floors become slopes you can walk up without jumping. It works in vanilla **and modded** terrain, and torches, plants, rails and redstone sit properly on the slabs.
@@ -9,7 +13,9 @@ TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the grou
 ### Terrain
 
 - **Slabs for natural blocks.** Grass, dirt, sand, gravel, snow, mud, terracotta, netherrack, nylium, soul sand, end stone and more: 47 terrain slabs with vanilla alone. Stone, sandstone and other blocks that already have a slab use that one.
-- **Every dimension.** The Overworld, Nether, End and modded dimensions all get slabs. You can switch off any dimension or block in the config.
+- **Every dimension.** The Overworld, Nether, End and modded dimensions all get slabs. You can switch off any dimension, biome or block in the config.
+- **Caves too.** Cave floors in the Overworld and other open-sky dimensions get slabs as well. Slabs hanging from cave ceilings are available but off by default.
+- **Plants grow on them.** Flowers, grass, berry bushes and modded wild crops (Farmer's Delight, Croptopia, Nirvana, Tobacconist...) generate on terrain slabs just as on the full block. Pumpkins and other full blocks are kept off them so nothing floats.
 - **Your resource pack still applies.** Slab models are cut from the full block's own model, so textures, grass overlays and biome colours match.
 - **They behave like the real block.** Grass slabs spread and die back, sand and gravel slabs fall, and a hoe turns grass and dirt slabs into farmland slabs that grow crops.
 - **Sensible drops.** Drops follow the full block's own loot table: snow slabs give snowballs, gravel slabs can give flint, and ice slabs need Silk Touch.
@@ -22,7 +28,9 @@ TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the grou
 ### Things on slabs
 
 - **Lights and decoration.** Torches, lanterns, candles, flower pots, carpets, fences, walls and lecterns sit on bottom slabs. Lanterns and chains hang from top slabs.
+- **Signs, banners and more.** Signs, banners, heads, bells, cakes, turtle and sniffer eggs, pointed dripstone and big dripleaf sit on bottom slabs; hanging signs, bells and dripstone hang from top slabs.
 - **Plants.** Grass, flowers, mushrooms, sugar cane and cactus sit on the slab instead of floating above it.
+- **Fences.** A fence line follows the ground onto a slab: the rails slant to meet, with no gap at the step.
 - **Rails.** Track on a slab sits half a block lower and slopes gently to meet the next rail.
 - **Redstone.** Dust, repeaters, comparators, buttons, levers and pressure plates work on slabs, and dust climbs up and down slab steps.
 
@@ -49,13 +57,15 @@ Other supported mods:
 |---|---|
 | **Alternate Current** | Redstone dust carries power up and down slab steps |
 | **UtilitiX, Everything Is Copper** | Their rails sit on slabs and join normal track |
+| **Diagonal Fences** | Diagonal rails slant at slab steps too |
 | **Quark** | Vertical slabs break one half at a time |
 | **Let's Do Vinery** | Vinery's grass, dirt and coarse dirt slab recipes make TerraSlabs slabs, and old Vinery slabs convert one for one |
-| **Supplementaries, Twigs, Ecologics, Beachparty, Glow Sticks, Additional Lights** | Their small decorations and lights sit on slabs |
+| **Supplementaries, Twigs, Ecologics, Beachparty, Glow Sticks, Additional Lights, The Undergarden, Magnum Torch** | Their small decorations and lights sit on slabs: seashells, sandcastles, pebbles, twigs, sconces, candle holders, paper lanterns, globes, book piles... |
+| **Farmer's Delight, Croptopia and other plant mods** | Their wild crops and plants generate on terrain slabs |
 | **Jade** | Shows the block you are looking at, not the slab under it |
-| **Embeddium-based renderers** | Blocks on slabs are drawn at the right height |
+| **Embeddium-based renderers** | Blocks on slabs are drawn at the right height, and fence rails slant |
 
-To add slabs for another mod's blocks, list them in `config/terraslabs/extra_sources.json`.
+To add slabs for another mod's blocks, list them in `config/SolConfig/terraslabs/extra_sources.json`. To make another mod's decorations sit on slabs, add them to `[blocks] lowersOnSlabs` in the server config (or the `terraslabs:lowers_on_slabs` block tag).
 
 ## Performance
 
@@ -75,7 +85,7 @@ TerraSlabs takes about **0.05 ms per Overworld chunk** to place its slabs.
 | **Block states added** | **374** | 1,770 |
 | **Memory added after startup** | **9.3 MB** | 33.8 MB, with its required library Architectury |
 
-**The two mods do different jobs underground.** Countered's also places slabs in Overworld caves and on ceilings. TerraSlabs covers the surface in open-sky dimensions, and the floors in dimensions with a roof, such as the Nether. That is part of why it is faster, so the table also gives the time per slab. If you want slabs in Overworld caves, Countered's has them and TerraSlabs does not.
+**These figures are from TerraSlabs 0.4.0, before cave slabs.** Back then TerraSlabs covered only the surface in open-sky dimensions and the floors in dimensions with a roof, such as the Nether, while Countered's also placed slabs in Overworld caves and on ceilings. That is part of why it was faster, so the table also gives the time per slab. Since 0.6.0 TerraSlabs also places slabs on Overworld cave floors (on by default) and, if you turn it on, on cave ceilings. Its scan skips every 16×16×16 section with no air, but the extra cost has not been measured yet.
 
 ### In modded dimensions
 
@@ -101,11 +111,14 @@ Terrain slabs generated in the same 441 chunks of each dimension, with the same 
 
 ## Configuration
 
+All files live in `config/SolConfig/terraslabs/`, like other SolarBiscuit mods. Files from older versions move there on their own the first time 0.6.0 runs.
+
 | File | Options |
 |---|---|
-| `config/terraslabs-common.toml` | World generation: on or off, dimensions to skip, blocks to skip, and whether inside corners are filled |
-| `serverconfig/terraslabs-server.toml` (per world) | Half-breaking, mixed slabs, lights on slabs, plants on slabs, falling slabs |
-| `config/terraslabs-client.toml` | The half-slab outline |
+| `terraslabs-common.toml` | World generation: on or off; supported dimensions (listed in the file) and dimensions to skip; biomes to skip, everywhere or per dimension; blocks to skip; slab density; snowy slabs; plants on generated slabs; surface, cave floor and cave ceiling slabs, with a height range; floors and ceilings in Nether-style dimensions |
+| `<world>/serverconfig/SolConfig/terraslabs/terraslabs-server.toml` | Half-breaking, mixed slabs, lights, plants and decorations on slabs, falling slabs; extra blocks that sit on, hang from or never touch slabs; other mods' slabs that stand for a full block |
+| `terraslabs-client.toml` | The half-slab outline |
+| `extra_sources.json` | More blocks that get a terrain slab |
 
 ## Coming from RatSlabs
 

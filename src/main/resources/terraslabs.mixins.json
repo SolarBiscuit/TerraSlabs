@@ -13,6 +13,8 @@
     "EntityMixin",
     "LevelMixin",
     "RedStoneWireBlockMixin",
+    "SimpleBlockFeatureMixin",
+    "StateTestingPredicateMixin",
     "compat.AlternateCurrentConnectionsMixin",
     "compat.AlternateCurrentNodeAccessor",
     "compat.AlternateCurrentWireHandlerMixin"

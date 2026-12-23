@@ -4,6 +4,35 @@ TerraSlabs changelog (formerly RatSlabs)
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
 
+0.6.0 (2026-12-16)
+Cave slabs, plants on generated slabs, more blocks on slabs, and a much larger config (now in config/SolConfig/terraslabs/).
+- New: cave floors in the Overworld and other open-sky dimensions get slabs (worldgen.caves.floors, on by default),
+  between caves.minY and caves.maxY. Sections with no air are skipped after one palette check, so solid rock and
+  flooded caves cost almost nothing.
+- New: top slabs under one-block steps of cave ceilings (worldgen.caves.ceilings) and of ceilings in Nether-style
+  dimensions (worldgen.ceilingDimensions.ceilings). Both off by default. Never sand, gravel or grass-like slabs.
+- New: plants generate on terrain slabs like on the full block, also when a feature checks the block below (Farmer's
+  Delight wild crops, berry bushes, many modded plants). Pumpkins, melons and other full blocks are never generated on
+  a slab, where they would float. worldgen.vegetationOnSlabs turns this off.
+- New: worldgen.disabledBiomes, for every dimension ("minecraft:desert", "#minecraft:is_ocean") or one dimension
+  ("minecraft:overworld|minecraft:desert"). Also worldgen.slabChance and caves.chance (fewer slabs, decided by position
+  so a seed always gives the same result), worldgen.snowySlabs, worldgen.surface.enabled and
+  worldgen.ceilingDimensions.floors.
+- New: the comment above worldgen.disabledDimensions lists the dimensions with built-in support.
+- New: signs, banners, heads, bells, cakes, turtle and sniffer eggs, pointed dripstone and big dripleaf sit on bottom
+  slabs; hanging signs, bells and pointed dripstone hang under top slabs (slabs.decorationsOnSlabs).
+- New: Let's Do BeachParty seashells, sandcastles and messages in a bottle, Ecologics sandcastles, Undergarden depthrock
+  pebbles, Supplementaries sconces, candle holders, globes and book piles, Twigs paper lanterns and Magnum Torches sit
+  on slabs. The terraslabs:attached_by_facing tag now also reads "face" (floor/ceiling) and "hanging" properties.
+- New server config section [blocks]: lowersOnSlabs, raisesUnderSlabs, stacksOnSlabs and neverOffset (block ids or
+  #tags, merged with the terraslabs:* tags) and slabEquivalents ("slab=full") for other mods' slabs.
+- Fixed: blocks that check their own survival when a neighbour changes (BeachParty's seashells) broke off a slab at the
+  first block update next to them. They now stay while the slab under them does.
+- Config: all files moved to config/SolConfig/terraslabs/ (server config: <world>/serverconfig/SolConfig/terraslabs/).
+  config/terraslabs-common.toml, terraslabs-client.toml, config/terraslabs/extra_sources.json and each world's
+  serverconfig/terraslabs-server.toml move or carry over on their own the first time 0.6.0 runs; RatSlabs files still
+  migrate too.
+
 0.5.0 (2026-12-14)
 Fences follow slab steps: the line no longer breaks, or links up half a block out, where it steps onto a slab.
 - New: a fence on the ground connects to the fence standing on the slab beside it, and the rails between them slant to

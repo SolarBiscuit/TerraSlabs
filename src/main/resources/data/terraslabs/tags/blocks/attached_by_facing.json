@@ -4,6 +4,114 @@
     {
       "id": "supplementaries:crank",
       "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_white",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_orange",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_magenta",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_light_blue",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_yellow",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_lime",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_pink",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_gray",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_light_gray",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_cyan",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_purple",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_blue",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_brown",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_green",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_red",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_black",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_soul",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_ender",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_cupric",
+      "required": false
+    },
+    {
+      "id": "supplementaries:candle_holder_spectacle",
+      "required": false
+    },
+    {
+      "id": "twigs:paper_lantern",
+      "required": false
+    },
+    {
+      "id": "twigs:allium_paper_lantern",
+      "required": false
+    },
+    {
+      "id": "twigs:blue_orchid_paper_lantern",
+      "required": false
+    },
+    {
+      "id": "twigs:crimson_roots_paper_lantern",
+      "required": false
+    },
+    {
+      "id": "twigs:dandelion_paper_lantern",
+      "required": false
+    },
+    {
+      "id": "twigs:torchflower_paper_lantern",
+      "required": false
     }
   ]
 }

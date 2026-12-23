@@ -42,6 +42,22 @@
       "required": false
     },
     {
+      "id": "beachparty:seashell_block",
+      "required": false
+    },
+    {
+      "id": "beachparty:sandcastle",
+      "required": false
+    },
+    {
+      "id": "beachparty:message_in_a_bottle",
+      "required": false
+    },
+    {
+      "id": "ecologics:sandcastle",
+      "required": false
+    },
+    {
       "id": "glow_sticks:glow_stick_amber",
       "required": false
     },
@@ -891,6 +907,62 @@
     },
     {
       "id": "utilitix:linked_repeater",
+      "required": false
+    },
+    {
+      "id": "undergarden:depthrock_pebbles",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce_soul",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce_ender",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce_glow",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce_green",
+      "required": false
+    },
+    {
+      "id": "supplementaries:sconce_nether_brass",
+      "required": false
+    },
+    {
+      "id": "supplementaries:globe",
+      "required": false
+    },
+    {
+      "id": "supplementaries:globe_sepia",
+      "required": false
+    },
+    {
+      "id": "supplementaries:book_pile",
+      "required": false
+    },
+    {
+      "id": "supplementaries:book_pile_horizontal",
+      "required": false
+    },
+    {
+      "id": "magnumtorch:diamond_magnum_torch",
+      "required": false
+    },
+    {
+      "id": "magnumtorch:emerald_magnum_torch",
+      "required": false
+    },
+    {
+      "id": "magnumtorch:amethyst_magnum_torch",
       "required": false
     }
   ]

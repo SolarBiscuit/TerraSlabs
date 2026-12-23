@@ -80,9 +80,10 @@ public final class TerraSlabs {
         LegacyIds.init(modBus, MinecraftForge.EVENT_BUS);
 
         LegacyConfigs.migrateBeforeLoad();
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TerraSlabsConfig.COMMON_SPEC);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TerraSlabsConfig.SERVER_SPEC);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, TerraSlabsConfig.CLIENT_SPEC);
+        // config/SolConfig/terraslabs/ (SERVER: <world>/serverconfig/SolConfig/terraslabs/), like the other SolarBiscuit mods.
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TerraSlabsConfig.COMMON_SPEC, TerraSlabsConfig.COMMON_FILE);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TerraSlabsConfig.SERVER_SPEC, TerraSlabsConfig.SERVER_FILE);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, TerraSlabsConfig.CLIENT_SPEC, TerraSlabsConfig.CLIENT_FILE);
 
         IEventBus forgeBus = MinecraftForge.EVENT_BUS;
         forgeBus.addListener((TagsUpdatedEvent event) -> SlabSupport.reclassify());

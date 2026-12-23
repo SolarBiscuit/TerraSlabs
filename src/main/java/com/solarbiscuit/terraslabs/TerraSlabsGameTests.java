@@ -19,7 +19,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PointedDripstoneBlock;
+import net.minecraft.world.level.block.state.properties.BellAttachType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -314,5 +318,89 @@ public final class TerraSlabsGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /** Each vanilla decoration group sits half a block lower on a bottom slab, or hangs half a block higher under a top slab. */
+    @GameTest(template = "empty")
+    public static void decorationsSitOnAndHangFromSlabs(GameTestHelper helper) {
+        BlockState[] lowered = {
+                Blocks.OAK_SIGN.defaultBlockState(), Blocks.WHITE_BANNER.defaultBlockState(), Blocks.SKELETON_SKULL.defaultBlockState(),
+                Blocks.CAKE.defaultBlockState(), Blocks.TURTLE_EGG.defaultBlockState(), Blocks.SNIFFER_EGG.defaultBlockState(),
+                Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.UP),
+                Blocks.BELL.defaultBlockState().setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR),
+                Blocks.BIG_DRIPLEAF.defaultBlockState()
+        };
+        for (int i = 0; i < lowered.length; i++) {
+            BlockPos slab = new BlockPos(i % 3, 1, i / 3);
+            helper.setBlock(slab, Blocks.STONE_SLAB);
+            helper.setBlock(slab.above(), lowered[i]);
+        }
+        BlockState[] raised = {
+                Blocks.OAK_HANGING_SIGN.defaultBlockState(),
+                Blocks.BELL.defaultBlockState().setValue(BellBlock.ATTACHMENT, BellAttachType.CEILING),
+                Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN)
+        };
+        BlockState topSlab = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        for (int i = 0; i < raised.length; i++) {
+            BlockPos slab = new BlockPos(i, 5, 4);
+            helper.setBlock(slab, topSlab);
+            helper.setBlock(slab.below(), raised[i]);
+        }
+        Level level = helper.getLevel();
+        for (int i = 0; i < lowered.length; i++) {
+            BlockPos pos = helper.absolutePos(new BlockPos(i % 3, 2, i / 3));
+            BlockState state = level.getBlockState(pos);
+            helper.assertTrue(state.is(lowered[i].getBlock()), lowered[i] + " did not stay on its slab: " + state);
+            helper.assertTrue(SlabSupport.yOffset(state, level, pos) == -0.5, state + " is not lowered onto the bottom slab");
+        }
+        for (int i = 0; i < raised.length; i++) {
+            BlockPos pos = helper.absolutePos(new BlockPos(i, 4, 4));
+            BlockState state = level.getBlockState(pos);
+            helper.assertTrue(state.is(raised[i].getBlock()), raised[i] + " did not stay under its slab: " + state);
+            helper.assertTrue(state.canSurvive(level, pos), state + " cannot hang under a top slab");
+            helper.assertTrue(SlabSupport.yOffset(state, level, pos) == 0.5, state + " is not raised under the top slab");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Blocks that ask their own canSurvive from neighborChanged or tick (BeachParty's seashells) would remove themselves
+     * from a slab. While such a call runs (the guard), removal is refused if the block survives on the slab, and allowed
+     * when the slab is gone. A candle stands in: its own canSurvive is false on a bottom slab.
+     */
+    @GameTest(template = "empty")
+    public static void survivalGuardKeepsBlocksOnSlabs(GameTestHelper helper) {
+        Level level = helper.getLevel();
+        BlockPos slab = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos candle = slab.above();
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.STONE_SLAB);
+        helper.setBlock(new BlockPos(1, 2, 1), Blocks.CANDLE);
+        BlockState state = level.getBlockState(candle);
+        helper.assertTrue(state.is(Blocks.CANDLE), "candle was not placed on the slab");
+        helper.assertTrue(!state.getBlock().canSurvive(state, level, candle), "the candle's own canSurvive should fail on a slab");
+        helper.assertTrue(state.canSurvive(level, candle), "the hooked canSurvive should accept the slab");
+
+        BlockPos previous = SlabSupport.guardBegin(candle);
+        try {
+            helper.assertTrue(!level.destroyBlock(candle, false), "guarded destroyBlock removed a block that survives on its slab");
+            helper.assertTrue(!level.removeBlock(candle, false), "guarded removeBlock removed a block that survives on its slab");
+        } finally {
+            SlabSupport.guardEnd(previous);
+        }
+        helper.assertTrue(level.getBlockState(candle).is(Blocks.CANDLE), "candle is gone after guarded removal");
+
+        // Not guarded: removal works as usual.
+        helper.assertTrue(level.destroyBlock(candle, false), "unguarded destroyBlock was refused");
+
+        // Guarded, but the slab is gone: the block really cannot stay, so it is removed.
+        level.setBlock(candle, Blocks.CANDLE.defaultBlockState(), 2 | 16);
+        level.setBlock(slab, Blocks.AIR.defaultBlockState(), 2 | 16);
+        previous = SlabSupport.guardBegin(candle);
+        try {
+            helper.assertTrue(level.destroyBlock(candle, false), "guarded destroyBlock kept a block whose slab is gone");
+        } finally {
+            SlabSupport.guardEnd(previous);
+        }
+        helper.succeed();
     }
 }

@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 
 /** Updates for blocks that connect past a slab step to a block diagonal to them, which vanilla never notifies. */
 @Mixin(Level.class)
@@ -54,6 +57,24 @@ public abstract class LevelMixin {
             if (shaped != dust) {
                 level.setBlock(dustPos, shaped, 2);
             }
+        }
+    }
+
+    /**
+     * A block on a slab asked its own canSurvive from neighborChanged or tick (skipping the slab hook) and is removing
+     * itself; keep it if it survives on the slab. Only does anything while such a call is running (SlabSupport guard).
+     */
+    @Inject(method = "destroyBlock(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;I)Z", at = @At("HEAD"), cancellable = true)
+    private void terraslabs$keepOnSlabDestroy(BlockPos pos, boolean drop, @Nullable Entity entity, int recursionLeft, CallbackInfoReturnable<Boolean> cir) {
+        if (SlabSupport.refuseRemoval((Level) (Object) this, pos)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "removeBlock", at = @At("HEAD"), cancellable = true)
+    private void terraslabs$keepOnSlabRemove(BlockPos pos, boolean moving, CallbackInfoReturnable<Boolean> cir) {
+        if (SlabSupport.refuseRemoval((Level) (Object) this, pos)) {
+            cir.setReturnValue(false);
         }
     }
 }

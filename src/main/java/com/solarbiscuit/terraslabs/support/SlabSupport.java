@@ -31,9 +31,12 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 
 /**
@@ -89,7 +92,10 @@ public final class SlabSupport {
     public static final TagKey<net.minecraft.world.level.block.Block> RAISES = tag("raises_under_slabs");
     public static final TagKey<net.minecraft.world.level.block.Block> STACKS = tag("stacks_on_slabs");
     public static final TagKey<net.minecraft.world.level.block.Block> NEVER = tag("never_offset");
-    /** Blocks with a "facing" property that stand on the floor when facing up and hang when facing down (cranks...). */
+    /**
+     * Blocks whose state says whether they stand or hang: a "face" property (floor/ceiling: candle holders), a "facing"
+     * property (up/down: cranks) or a "hanging" property (false/true: paper lanterns), looked up in that order.
+     */
     public static final TagKey<net.minecraft.world.level.block.Block> BY_FACING = tag("attached_by_facing");
 
     private static volatile boolean active;
@@ -185,16 +191,22 @@ public final class SlabSupport {
     private static boolean reclassifyLocked() {
         boolean lights = TerraSlabsConfig.getOr(TerraSlabsConfig.LIGHTS_ON_SLABS::get, true);
         boolean plants = TerraSlabsConfig.getOr(TerraSlabsConfig.PLANTS_ON_SLABS::get, true);
+        boolean decorations = TerraSlabsConfig.getOr(TerraSlabsConfig.DECORATIONS_ON_SLABS::get, true);
+        BlockList extraNever = BlockList.of(TerraSlabsConfig.getOr(TerraSlabsConfig.NEVER_OFFSET::get, List.of()));
+        BlockList extraStacks = BlockList.of(TerraSlabsConfig.getOr(TerraSlabsConfig.EXTRA_STACKS::get, List.of()));
+        BlockList extraLowers = BlockList.of(TerraSlabsConfig.getOr(TerraSlabsConfig.EXTRA_LOWERS::get, List.of()));
+        BlockList extraRaises = BlockList.of(TerraSlabsConfig.getOr(TerraSlabsConfig.EXTRA_RAISES::get, List.of()));
         int count = 0;
         boolean changed = false;
         for (net.minecraft.world.level.block.Block block : ForgeRegistries.BLOCKS) {
             Holder.Reference<net.minecraft.world.level.block.Block> holder = block.builtInRegistryHolder();
             boolean byFacing = holder.is(BY_FACING);
-            BlockTagFlags tags = new BlockTagFlags(holder.is(NEVER), holder.is(STACKS), byFacing, holder.is(LOWERS), holder.is(RAISES),
-                    byFacing ? block.getStateDefinition().getProperty("facing") : null);
+            BlockTagFlags tags = new BlockTagFlags(holder.is(NEVER) || extraNever.contains(holder), holder.is(STACKS) || extraStacks.contains(holder),
+                    byFacing, holder.is(LOWERS) || extraLowers.contains(holder), holder.is(RAISES) || extraRaises.contains(holder),
+                    byFacing ? attachProperty(block) : null);
             boolean fence = block instanceof FenceBlock;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-                byte kind = classify(state, tags, lights, plants);
+                byte kind = classify(state, tags, lights, plants, decorations);
                 byte flags = (byte) (kind | slabFlags(state) | (fence && (kind & LOWER) != 0 ? FENCE : 0));
                 SlabSupportState s = (SlabSupportState) state;
                 if (s.terraslabs$flags() != flags) {
@@ -210,16 +222,66 @@ public final class SlabSupport {
         active = count > 0;
         rails = lights;
         Map<net.minecraft.world.level.block.Block, BlockState> resolved = new IdentityHashMap<>();
-        EQUIVALENT_IDS.forEach((slab, full) -> {
-            ResourceLocation slabId = new ResourceLocation(slab);
-            ResourceLocation fullId = new ResourceLocation(full);
-            if (ForgeRegistries.BLOCKS.containsKey(slabId) && ForgeRegistries.BLOCKS.containsKey(fullId)) {
-                resolved.put(ForgeRegistries.BLOCKS.getValue(slabId), ForgeRegistries.BLOCKS.getValue(fullId).defaultBlockState());
+        EQUIVALENT_IDS.forEach((slab, full) -> putEquivalent(resolved, slab, full));
+        for (String entry : TerraSlabsConfig.getOr(TerraSlabsConfig.SLAB_EQUIVALENTS::get, List.<String>of())) {
+            int eq = entry.indexOf('=');
+            if (eq > 0) {
+                putEquivalent(resolved, entry.substring(0, eq).trim(), entry.substring(eq + 1).trim());
             }
-        });
+        }
         equivalents = resolved;
         LOGGER.debug("TerraSlabs: {} block states can sit on or hang from slabs", count);
         return changed;
+    }
+
+    @Nullable
+    private static Property<?> attachProperty(net.minecraft.world.level.block.Block block) {
+        Property<?> property = block.getStateDefinition().getProperty("face");
+        if (property == null) {
+            property = block.getStateDefinition().getProperty("facing");
+        }
+        return property != null ? property : block.getStateDefinition().getProperty("hanging");
+    }
+
+    private static void putEquivalent(Map<net.minecraft.world.level.block.Block, BlockState> resolved, String slab, String full) {
+        ResourceLocation slabId = ResourceLocation.tryParse(slab);
+        ResourceLocation fullId = ResourceLocation.tryParse(full);
+        if (slabId != null && fullId != null && ForgeRegistries.BLOCKS.containsKey(slabId) && ForgeRegistries.BLOCKS.containsKey(fullId)) {
+            resolved.put(ForgeRegistries.BLOCKS.getValue(slabId), ForgeRegistries.BLOCKS.getValue(fullId).defaultBlockState());
+        }
+    }
+
+    /** A server-config list of block ids and #tags (unknown ids are ignored, so absent mods cost nothing). */
+    private record BlockList(java.util.Set<net.minecraft.world.level.block.Block> blocks, List<TagKey<net.minecraft.world.level.block.Block>> tags) {
+        static BlockList of(List<? extends String> entries) {
+            java.util.Set<net.minecraft.world.level.block.Block> blocks = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+            List<TagKey<net.minecraft.world.level.block.Block>> tags = new ArrayList<>();
+            for (String entry : entries) {
+                boolean tag = entry.startsWith("#");
+                ResourceLocation id = ResourceLocation.tryParse(tag ? entry.substring(1) : entry);
+                if (id == null) {
+                    continue;
+                }
+                if (tag) {
+                    tags.add(BlockTags.create(id));
+                } else if (ForgeRegistries.BLOCKS.containsKey(id)) {
+                    blocks.add(ForgeRegistries.BLOCKS.getValue(id));
+                }
+            }
+            return new BlockList(blocks, tags);
+        }
+
+        boolean contains(Holder.Reference<net.minecraft.world.level.block.Block> holder) {
+            if (blocks.contains(holder.value())) {
+                return true;
+            }
+            for (TagKey<net.minecraft.world.level.block.Block> tag : tags) {
+                if (holder.is(tag)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** A block's membership in the TerraSlabs tags, and its "facing" property (for attached_by_facing blocks). */
@@ -227,14 +289,22 @@ public final class SlabSupport {
                                  @Nullable Property<?> facing) {
     }
 
-    private static byte classify(BlockState state, BlockTagFlags tags, boolean lights, boolean plants) {
+    private static byte classify(BlockState state, BlockTagFlags tags, boolean lights, boolean plants, boolean decorations) {
         if (tags.never) {
             return 0;
         }
         byte stack = tags.stacks ? STACK : 0;
         if (tags.byFacing) {
-            String facing = tags.facing == null ? null : valueName(state, tags.facing);
-            return "up".equals(facing) ? (byte) (LOWER | stack) : "down".equals(facing) ? (byte) (RAISE | stack) : 0;
+            String value = tags.facing == null ? null : valueName(state, tags.facing);
+            if (value == null) {
+                return 0;
+            }
+            return switch (value) {
+                case "up", "floor", "false" -> (byte) (LOWER | stack);
+                case "down", "ceiling" -> (byte) (RAISE | stack);
+                case "true" -> (byte) (RAISE | STACK); // hanging=true, like a hanging lantern
+                default -> 0;
+            };
         }
         if (tags.lowers) {
             return (byte) (LOWER | stack);
@@ -243,6 +313,12 @@ public final class SlabSupport {
             return (byte) (RAISE | stack);
         }
         net.minecraft.world.level.block.Block b = state.getBlock();
+        if (decorations) {
+            byte kind = classifyDecoration(state, b);
+            if (kind >= 0) {
+                return kind;
+            }
+        }
         if (lights) {
             if (b instanceof TorchBlock) {
                 // Wall torches extend TorchBlock and are attached sideways.
@@ -308,6 +384,37 @@ public final class SlabSupport {
             }
         }
         return 0;
+    }
+
+    /**
+     * Vanilla decorations that would otherwise float half a block above a bottom slab or could not hang under a top slab.
+     * Returns -1 for blocks that are not one of them. Signs, banners, heads and bells are drawn by block-entity renderers,
+     * which BlockEntityRenderDispatcherMixin moves with the block.
+     */
+    private static byte classifyDecoration(BlockState state, net.minecraft.world.level.block.Block b) {
+        if (b instanceof PointedDripstoneBlock) {
+            Direction tip = state.getValue(PointedDripstoneBlock.TIP_DIRECTION);
+            return tip == Direction.UP ? (byte) (LOWER | STACK) : (byte) (RAISE | STACK);
+        }
+        if (b instanceof BigDripleafBlock || b instanceof BigDripleafStemBlock) {
+            return (byte) (LOWER | STACK);
+        }
+        // Standing variants only: wall signs, wall banners and wall heads are separate classes.
+        if (b instanceof StandingSignBlock || b instanceof BannerBlock || b instanceof SkullBlock) {
+            return LOWER;
+        }
+        if (b instanceof CeilingHangingSignBlock) {
+            return RAISE;
+        }
+        if (b instanceof BellBlock) {
+            net.minecraft.world.level.block.state.properties.BellAttachType attach = state.getValue(BellBlock.ATTACHMENT);
+            return attach == net.minecraft.world.level.block.state.properties.BellAttachType.FLOOR ? LOWER
+                    : attach == net.minecraft.world.level.block.state.properties.BellAttachType.CEILING ? RAISE : 0;
+        }
+        if (b instanceof CakeBlock || b instanceof TurtleEggBlock || b instanceof SnifferEggBlock) {
+            return LOWER;
+        }
+        return -1;
     }
 
     private static <T extends Comparable<T>> String valueName(BlockState state, net.minecraft.world.level.block.state.properties.Property<T> property) {
@@ -445,6 +552,45 @@ public final class SlabSupport {
             }
         }
         return false;
+    }
+
+    // ---- survival guard ---------------------------------------------------------------------------------------------
+
+    /**
+     * Some blocks (Let's Do BeachParty's seashells, for one) ask {@code this.canSurvive(...)} from their own neighborChanged
+     * or tick, which calls the Block method and skips the BlockState hook above, and then destroy themselves. While such a
+     * call runs for a block that can rest on slabs, its position is remembered here, and Level.destroyBlock/removeBlock
+     * (LevelMixin) refuse to remove it if the block survives on the slab it rests on.
+     */
+    private static final ThreadLocal<BlockPos> GUARDED = new ThreadLocal<>();
+    /** Number of guards open on any thread: lets the Level hooks skip the thread-local read when it is 0. */
+    private static final AtomicInteger OPEN_GUARDS = new AtomicInteger();
+
+    /** Opens a guard for pos; pass the result to {@link #guardEnd}. */
+    @Nullable
+    public static BlockPos guardBegin(BlockPos pos) {
+        BlockPos previous = GUARDED.get();
+        GUARDED.set(pos.immutable());
+        OPEN_GUARDS.incrementAndGet();
+        return previous;
+    }
+
+    public static void guardEnd(@Nullable BlockPos previous) {
+        OPEN_GUARDS.decrementAndGet();
+        GUARDED.set(previous);
+    }
+
+    /**
+     * Whether removing the block at pos must be refused: a guard is open for exactly that position, the block's own
+     * canSurvive (without the slab hook) says no, and it would survive if the slab it rests on were its full block. So a
+     * block that removes itself for any other reason, or whose slab is really gone, is still removed.
+     */
+    public static boolean refuseRemoval(Level level, BlockPos pos) {
+        if (OPEN_GUARDS.get() == 0 || !pos.equals(GUARDED.get())) {
+            return false;
+        }
+        BlockState state = level.getBlockState(pos);
+        return kind(state) != 0 && !state.getBlock().canSurvive(state, level, pos) && canSurviveOnSlab(state, level, pos);
     }
 
     /** updateShape ran on a block that can sit on or hang from slabs. */

@@ -1,14 +1,20 @@
 package com.solarbiscuit.terraslabs.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.solarbiscuit.terraslabs.support.SlabSupport;
 import com.solarbiscuit.terraslabs.support.SlabSupportState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -69,6 +75,36 @@ public abstract class BlockStateBaseMixin implements SlabSupportState {
             return survives;
         }
         return SlabSupport.canSurviveOnSlab(asState(), level, pos);
+    }
+
+    /** Opens a survival guard (see SlabSupport#refuseRemoval) for blocks that check canSurvive from neighborChanged. */
+    @WrapMethod(method = "neighborChanged")
+    private void terraslabs$guardNeighborChanged(Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving, Operation<Void> original) {
+        if (terraslabs$unsupported()) {
+            original.call(level, pos, block, fromPos, moving);
+            return;
+        }
+        BlockPos previous = SlabSupport.guardBegin(pos);
+        try {
+            original.call(level, pos, block, fromPos, moving);
+        } finally {
+            SlabSupport.guardEnd(previous);
+        }
+    }
+
+    /** The same for blocks that check canSurvive in a scheduled tick. */
+    @WrapMethod(method = "tick")
+    private void terraslabs$guardTick(ServerLevel level, BlockPos pos, RandomSource random, Operation<Void> original) {
+        if (terraslabs$unsupported()) {
+            original.call(level, pos, random);
+            return;
+        }
+        BlockPos previous = SlabSupport.guardBegin(pos);
+        try {
+            original.call(level, pos, random);
+        } finally {
+            SlabSupport.guardEnd(previous);
+        }
     }
 
     @ModifyReturnValue(method = "updateShape", at = @At("RETURN"))

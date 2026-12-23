@@ -2,6 +2,21 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## 0.6.0: 2026-12-22
+```
+TerraSlabs 0.6.0: cave slabs, plants and more on slabs
+
+- Cave floors in open-sky dimensions get slabs (on by default); cave and
+  roofed-dimension ceilings optionally.
+- Plants generate on terrain slabs like on the full block.
+- Signs, banners, heads, bells, cakes, eggs, dripstone, dripleaf and
+  more modded decorations sit on or hang from slabs.
+- New options: disabled biomes, slab chance, block lists in the server
+  config.
+- Fixed: blocks that check their own survival broke off a slab.
+- All config files move to config/SolConfig/terraslabs/ and carry over.
+```
+
 ## 0.5.0: 2026-12-22
 ```
 TerraSlabs 0.5.0: fences follow slab steps
