@@ -14,3 +14,7 @@ investigation/
 
 # Local-only docs: roadmap, architecture, research, testing (never pushed)
 /docs/
+
+# CurseForge/Modrinth page text and full-size gallery files: local only
+/DESCRIPTION.md
+/gallery/
