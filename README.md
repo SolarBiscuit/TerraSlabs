@@ -10,6 +10,12 @@ TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the grou
 
 ## Features
 
+<p align="center">
+  <img src=".github/readme/slab-cycle.gif" alt="Animated: 32 kinds of terrain slab shown one after another, each named in the corner, with a torch, a plant or decoration, and redstone parts standing on them" width="100%">
+</p>
+
+*32 of the slabs, 16 from vanilla and 16 from other mods, and some of what can stand on them.*
+
 ### Terrain
 
 - **Slabs for natural blocks.** Grass, dirt, sand, gravel, snow, mud, terracotta, netherrack, nylium, soul sand, end stone and more: 47 terrain slabs with vanilla alone. Stone, sandstone and other blocks that already have a slab use that one.
@@ -33,6 +39,18 @@ TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the grou
 - **Fences.** A fence line follows the ground onto a slab: the rails slant to meet, with no gap at the step.
 - **Rails.** Track on a slab sits half a block lower and slopes gently to meet the next rail.
 - **Redstone.** Dust, repeaters, comparators, buttons, levers and pressure plates work on slabs, and dust climbs up and down slab steps.
+
+<p align="center">
+  <img src=".github/readme/rails.gif" alt="Animated: a minecart runs a figure-eight track over a hill of grass slabs and grass blocks, on vanilla, UtilitiX and copper rails" width="100%">
+</p>
+
+*Vanilla, UtilitiX and Everything Is Copper rails on one track, over slabs and full blocks.*
+
+<p align="center">
+  <img src=".github/readme/redstone.gif" alt="Animated: a pulse runs round a redstone circuit built on slabs and full blocks, lighting lamps in turn, switching a two-lamp signal and moving two pistons" width="100%">
+</p>
+
+*A repeater clock on slabs and full blocks, driving lamps, a two-lamp signal and two pistons.*
 
 ## Mod compatibility
 
