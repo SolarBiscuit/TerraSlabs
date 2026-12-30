@@ -144,7 +144,7 @@ TerraSlabs is the new name of RatSlabs. Existing worlds, items and settings carr
 
 ## Licence
 
-TerraSlabs is licensed under the **MIT** licence ([`LICENSE`](https://github.com/SolarBiscuit/TerraSlabs/blob/master/LICENSE)). Copyright (c) 2026 SolarBiscuit. It is an independent project, not affiliated with Mojang Studios, Microsoft, Minecraft Forge, Countered or the authors of the mods it works with.
+TerraSlabs is licensed under the **GNU Lesser General Public License v3.0** ([`LICENSE`](https://github.com/SolarBiscuit/TerraSlabs/blob/master/LICENSE)). Copyright (C) 2026 SolarBiscuit. It is an independent project, not affiliated with Mojang Studios, Microsoft, Minecraft Forge, Countered or the authors of the mods it works with.
 
 ## Reporting issues
 
