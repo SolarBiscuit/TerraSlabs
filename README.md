@@ -67,7 +67,7 @@ TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the grou
 | **Twigs** | Silt, rocky dirt, rhyolite, schist, bloodstone, calcite, tuff |
 | **Quark** | Jasper, limestone, shale, myalite, permafrost, soul sandstone |
 | **Botania** | Livingrock, including in MythicBotany's Alfheim |
-| **Ad Astra** | Moon, Mars, Venus, Mercury and Glacio terrain. *Written from Ad Astra's source code and not yet tested in game.* |
+| **Ad Astra** | Moon, Mars, Venus, Mercury and Glacio terrain. |
 
 Other supported mods:
 
