@@ -2,6 +2,16 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## Docs only: 2026-12-31 (no new jar)
+```
+Move the docs to the wiki and add a docs badge
+
+- The custom slab sources guide is now a wiki page. The old file links
+  to it, so links in released versions still work.
+- The README links to the wiki's configuration page, which explains every
+  option, and has a badge for the custom slab sources guide.
+```
+
 ## 0.6.5: 2026-12-31
 ```
 TerraSlabs 0.6.5: extra_sources.json is strictly valid JSON

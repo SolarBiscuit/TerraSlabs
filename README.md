@@ -2,6 +2,10 @@
   <img src=".github/readme/terraslabs-banner.png" alt="TerraSlabs: natural terrain slabs for Minecraft Forge 1.20.1" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/SolarBiscuit/TerraSlabs/wiki/Custom-slab-sources"><img src=".github/readme/badge-custom-sources.png" height="26" alt="Docs: custom slab sources"></a>
+</p>
+
 # TerraSlabs
 
 TerraSlabs smooths out Minecraft's terrain with natural slabs. Wherever the ground steps up by one block, a matching slab fills the step, so hills, beaches and Nether floors become slopes you can walk up without jumping. It works in vanilla **and modded** terrain, and torches, plants, rails and redstone sit properly on the slabs.
@@ -138,6 +142,8 @@ All files live in `config/SolConfig/terraslabs/`, like other SolarBiscuit mods. 
 | `terraslabs-client.toml` | The half-slab outline |
 | `extra_sources.json` | More blocks that get a terrain slab |
 
+The **[configuration page on the wiki](https://github.com/SolarBiscuit/TerraSlabs/wiki/Configuration)** explains every option.
+
 ### Adding blocks from other mods
 
 The `sources` list in `config/SolConfig/terraslabs/extra_sources.json` holds one entry per full block. Only `source` is required:
@@ -151,7 +157,7 @@ The `sources` list in `config/SolConfig/terraslabs/extra_sources.json` holds one
 }
 ```
 
-**[Read the full guide](https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md)** for every key, how to find block ids and fixes for common problems. The file itself also explains the syntax.
+**[Read the full guide](https://github.com/SolarBiscuit/TerraSlabs/wiki/Custom-slab-sources)** for every key, how to find block ids and fixes for common problems. The file itself also explains the syntax.
 
 Restart the game after editing the file. On a server, the server and every player need the same entries. Slabs only appear in newly generated chunks.
 
