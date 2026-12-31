@@ -14,6 +14,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -37,6 +38,12 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.slf4j.Logger;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
  * Redstone, recipe and slab-support checks (Forge only loads game tests when they are enabled), run with
@@ -402,5 +409,54 @@ public final class TerraSlabsGameTests {
             SlabSupport.guardEnd(previous);
         }
         helper.succeed();
+    }
+
+    /**
+     * T-TS-001: the light engine asks for shapes on a worker thread while the server thread may be waiting for that light.
+     * Here the server thread waits for the worker, so any block read that needs the server thread times out.
+     */
+    @GameTest(template = "empty")
+    public static void offsetsNeverWaitForTheServerThread(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState up = Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.UP);
+        BlockState down = up.setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN);
+        // Two high, so the walk down (and up) the stack is covered too.
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.STONE_SLAB);
+        helper.setBlock(new BlockPos(1, 2, 1), up);
+        helper.setBlock(new BlockPos(1, 3, 1), up);
+        helper.setBlock(new BlockPos(3, 5, 1), Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        helper.setBlock(new BlockPos(3, 4, 1), down);
+        helper.setBlock(new BlockPos(3, 3, 1), down);
+        BlockPos lowered = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockPos raised = helper.absolutePos(new BlockPos(3, 3, 1));
+        BlockState loweredState = level.getBlockState(lowered);
+        BlockState raisedState = level.getBlockState(raised);
+
+        // A loaded chunk: the same answers as on the server thread.
+        helper.assertTrue(offThread(helper, () -> SlabSupport.yOffset(loweredState, level, lowered)) == -0.5, "not lowered off the server thread");
+        helper.assertTrue(offThread(helper, () -> SlabSupport.yOffset(raisedState, level, raised)) == 0.5, "not raised off the server thread");
+        VoxelShape shape = loweredState.getShape(level, lowered);
+        helper.assertTrue(offThread(helper, () -> loweredState.getShape(level, lowered)).bounds().equals(shape.bounds()),
+                "another shape off the server thread");
+
+        // A chunk that is not loaded: no offset, and it stays unloaded.
+        BlockPos far = lowered.offset(100_000, 0, 100_000);
+        helper.assertTrue(!level.hasChunkAt(far), "the far chunk is loaded, so it tests nothing");
+        helper.assertTrue(offThread(helper, () -> SlabSupport.yOffset(up, level, far)) == 0, "offset in an unloaded chunk");
+        helper.assertTrue(offThread(helper, () -> SlabSupport.yOffset(down, level, far)) == 0, "offset in an unloaded chunk");
+        helper.assertTrue(!level.hasChunkAt(far), "asking for an offset loaded a chunk");
+        helper.succeed();
+    }
+
+    /** Runs a task on another thread while this one waits; fails the test when the task needs this thread to go on. */
+    private static <T> T offThread(GameTestHelper helper, Supplier<T> task) {
+        try {
+            return CompletableFuture.supplyAsync(task).get(5, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            helper.fail("a block offset waits for the server thread (T-TS-001)");
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
+        throw new IllegalStateException("unreachable");
     }
 }

@@ -2,6 +2,17 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## 0.6.4: 2026-12-30
+```
+TerraSlabs 0.6.4: world generation no longer hangs on dripstone
+
+- Fixed: creating a world or exploring could hang forever when a new
+  chunk held pointed dripstone. The light engine asked for a block's
+  offset on a worker thread, and the lookup waited for the server thread,
+  which was waiting for that light. The lookup never waits for a chunk now.
+- New game test that fails when an offset lookup waits for the server.
+```
+
 ## 0.6.3: 2026-12-30 (with 0.6.1 and 0.6.2, which were never committed on their own)
 ```
 TerraSlabs 0.6.3: extra_sources.json works for any mod and explains itself

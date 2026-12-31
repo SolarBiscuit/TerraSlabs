@@ -4,6 +4,12 @@ TerraSlabs changelog (formerly RatSlabs)
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
 
+0.6.4 (2026-12-30)
+- Fixed: creating a world or exploring new terrain could hang forever ("Preparing spawn area" stuck at one percentage)
+  when a new chunk held pointed dripstone. Other plants and decorations that can sit on slabs could cause it too. The light
+  engine asked where such a block sits, and TerraSlabs waited for the server, which was itself waiting for the light.
+  TerraSlabs no longer waits there. Blocks that were added to [blocks] neverOffset to avoid the hang can be taken out again.
+
 0.6.3 (2026-12-30)
 - Fixed: the game could fail to start when extra_sources.json listed a block whose light depends on its own state, such as
   redstone ore or Regions Unexplored's ashen dirt. The slab now takes the light and map colour of the block's default state.

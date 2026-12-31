@@ -7,7 +7,9 @@ import com.solarbiscuit.terraslabs.slab.TerrainSlabBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -55,7 +57,9 @@ import java.util.function.UnaryOperator;
  * two passes (server thread, client thread, config watcher thread, network thread) never interleave. Readers on other
  * threads (worldgen, chunk meshing) may see the previous value for a moment; a byte cannot tear and every value is a
  * complete classification. The per-state shape cache is an immutable object, replaced as a whole, so racing readers
- * and writers only ever cost an extra allocation.
+ * and writers only ever cost an extra allocation. Shapes and offsets are also asked for by the light engine's worker
+ * thread, where reading a block from the level can deadlock: everything {@link #yOffset} reads goes through
+ * {@link #readable}.
  */
 public final class SlabSupport {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -140,6 +144,21 @@ public final class SlabSupport {
      */
     static BlockGetter fullView(BlockGetter level) {
         return fullView.apply(level);
+    }
+
+    /**
+     * The view to read pos's column from without ever waiting for a chunk, or null when it cannot be read that way. Off
+     * the server thread, {@code ServerLevel.getBlockState} hands the read to the server thread and waits. The light
+     * engine asks for shapes on a worker thread while the server thread may be waiting for that light, so such a read
+     * deadlocks (T-TS-001). There, take the chunk the light engine itself reads: it is looked up without waiting and is
+     * null until the chunk has its features. Every other view (client, worldgen region, server thread) is used as is.
+     */
+    @Nullable
+    private static BlockGetter readable(BlockGetter level, BlockPos pos) {
+        if (level instanceof ServerLevel server && !server.getServer().isSameThread()) {
+            return server.getChunkSource().getChunkForLighting(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        }
+        return level;
     }
 
     public static void setChangeListener(Runnable listener) {
@@ -455,9 +474,13 @@ public final class SlabSupport {
         return slabBelow(level, pos, kind) != NO_SLAB;
     }
 
-    /** The y of the bottom slab a lowered block (or the stack it is part of) stands on, or NO_SLAB. */
+    /** The y of the bottom slab a lowered block (or the stack it is part of) stands on, or NO_SLAB. Never waits for a chunk. */
     static int slabBelow(BlockGetter level, BlockPos pos, byte kind) {
         if ((kind & LOWER) == 0) {
+            return NO_SLAB;
+        }
+        level = readable(level, pos);
+        if (level == null) {
             return NO_SLAB;
         }
         BlockPos.MutableBlockPos cursor = pos.mutable();
@@ -478,8 +501,13 @@ public final class SlabSupport {
         return NO_SLAB;
     }
 
+    /** Whether a raised block (or the stack it is part of) hangs under a top slab. Never waits for a chunk. */
     public static boolean isRaised(BlockGetter level, BlockPos pos, byte kind) {
         if ((kind & RAISE) == 0) {
+            return false;
+        }
+        level = readable(level, pos);
+        if (level == null) {
             return false;
         }
         BlockPos.MutableBlockPos cursor = pos.mutable();
@@ -500,7 +528,7 @@ public final class SlabSupport {
         return false;
     }
 
-    /** -0.5 when lowered, +0.5 when raised, else 0. */
+    /** -0.5 when lowered, +0.5 when raised, else 0. Safe on any thread, see {@link #readable}. */
     public static double yOffset(BlockState state, BlockGetter level, BlockPos pos) {
         byte kind = kind(state);
         if (kind == 0 || level == null || pos == null) {
