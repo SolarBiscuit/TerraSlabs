@@ -2,6 +2,19 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## 0.6.3: 2026-12-30 (with 0.6.1 and 0.6.2, which were never committed on their own)
+```
+TerraSlabs 0.6.3: extra_sources.json works for any mod and explains itself
+
+- Fixed: entries were skipped when their mod registered its blocks after
+  TerraSlabs, as Oh The Biomes We've Gone and Immersive Weathering do.
+- Fixed: the game could fail to start with a listed block whose light
+  depends on its own state, such as redstone ore.
+- extra_sources.json starts with a comment on its syntax, with an example.
+- New guide in .github/extra-sources.md with every key, common problems
+  and example entries for several mods; linked from the README.
+```
+
 ## 0.6.0: 2026-12-22
 ```
 TerraSlabs 0.6.0: cave slabs, plants and more on slabs

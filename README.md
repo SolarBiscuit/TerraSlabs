@@ -83,7 +83,7 @@ Other supported mods:
 | **Jade** | Shows the block you are looking at, not the slab under it |
 | **Embeddium-based renderers** | Blocks on slabs are drawn at the right height, and fence rails slant |
 
-To add slabs for another mod's blocks, list them in `config/SolConfig/terraslabs/extra_sources.json`. To make another mod's decorations sit on slabs, add them to `[blocks] lowersOnSlabs` in the server config (or the `terraslabs:lowers_on_slabs` block tag).
+To add slabs for another mod's blocks, list them in [`extra_sources.json`](#adding-blocks-from-other-mods). To make another mod's decorations sit on slabs, add them to `[blocks] lowersOnSlabs` in the server config (or the `terraslabs:lowers_on_slabs` block tag).
 
 ## Performance
 
@@ -137,6 +137,21 @@ All files live in `config/SolConfig/terraslabs/`, like other SolarBiscuit mods. 
 | `<world>/serverconfig/SolConfig/terraslabs/terraslabs-server.toml` | Half-breaking, mixed slabs, lights, plants and decorations on slabs, falling slabs; extra blocks that sit on, hang from or never touch slabs; other mods' slabs that stand for a full block |
 | `terraslabs-client.toml` | The half-slab outline |
 | `extra_sources.json` | More blocks that get a terrain slab |
+
+### Adding blocks from other mods
+
+`config/SolConfig/terraslabs/extra_sources.json` is a list with one entry per full block. Only `source` is required:
+
+```json
+[
+  { "source": "biomeswevegone:white_sand" },
+  { "source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true }
+]
+```
+
+**[Read the full guide](https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md)** for every key, how to find block ids and fixes for common problems. The file itself also explains the syntax.
+
+Restart the game after editing the file. On a server, the server and every player need the same entries. Slabs only appear in newly generated chunks.
 
 ## Coming from RatSlabs
 

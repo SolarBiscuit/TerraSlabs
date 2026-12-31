@@ -13,10 +13,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.javafmlmod.FMLModContainer;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegisterEvent;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -24,6 +29,7 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -236,36 +242,16 @@ public final class SlabSources {
             for (SlabSource source : sources) {
                 seen.putIfAbsent(source.source().toString(), source);
             }
-            for (SlabSource source : seen.values()) {
-                String modId = source.source().getNamespace();
-                if (!modId.equals("minecraft") && !ModList.get().isLoaded(modId)) {
-                    continue;
-                }
-                Block sourceBlock = ForgeRegistries.BLOCKS.getValue(source.source());
-                if (sourceBlock == null || !source.source().equals(ForgeRegistries.BLOCKS.getKey(sourceBlock))) {
-                    LOGGER.warn("TerraSlabs: source block {} is not registered (yet); no slab for it", source.source());
-                    continue;
-                }
-                if (sourceBlock.defaultDestroyTime() < 0) {
-                    // Unbreakable terrain (bedrock-like dimension walls) must not become a slab players can mine.
-                    LOGGER.warn("TerraSlabs: source block {} is unbreakable; no slab for it", source.source());
-                    continue;
-                }
-                String existing = PREFER_EXISTING.get(source.source().toString());
-                if (existing != null && ForgeRegistries.BLOCKS.containsKey(new ResourceLocation(existing))) {
-                    REUSE_ACTIVE.put(source.source().toString(), existing);
-                    continue;
-                }
-                ResourceLocation id = slabId(source.source());
-                TerrainSlabBlock slab = create(source, sourceBlock);
-                helper.register(id, slab);
-                REGISTERED.add(slab);
-                BY_SOURCE.put(sourceBlock, slab);
+            List<SlabSource> missing = registerSlabs(seen.values(), helper);
+            // Mods register their blocks one after another, and only the built-in ones are sure to come before TerraSlabs
+            // (mods.toml). The rest get a second try after the last mod's blocks.
+            IEventBus lastBus = missing.isEmpty() ? null : lastModBus();
+            if (lastBus == null) {
+                finishBlocks(missing);
+            } else {
+                lastBus.addListener(EventPriority.LOWEST, false, RegisterEvent.class, last -> last.register(ForgeRegistries.Keys.BLOCKS,
+                        lastHelper -> finishBlocks(registerSlabs(missing, lastHelper))));
             }
-            for (TerrainSlabBlock slab : REGISTERED) {
-                slab.resolveLinks();
-            }
-            LOGGER.info("TerraSlabs: registered {} terrain slabs", REGISTERED.size());
         });
         event.register(ForgeRegistries.Keys.ITEMS, helper -> {
             for (TerrainSlabBlock slab : REGISTERED) {
@@ -274,8 +260,72 @@ public final class SlabSources {
         });
     }
 
+    /** Registers a slab for every source whose block exists, and returns the sources of loaded mods whose block does not. */
+    private static List<SlabSource> registerSlabs(Collection<SlabSource> sources, RegisterEvent.RegisterHelper<Block> helper) {
+        List<SlabSource> missing = new ArrayList<>();
+        for (SlabSource source : sources) {
+            String modId = source.source().getNamespace();
+            if (!modId.equals("minecraft") && !ModList.get().isLoaded(modId)) {
+                continue;
+            }
+            Block sourceBlock = ForgeRegistries.BLOCKS.getValue(source.source());
+            if (sourceBlock == null || !source.source().equals(ForgeRegistries.BLOCKS.getKey(sourceBlock))) {
+                missing.add(source);
+                continue;
+            }
+            if (sourceBlock.defaultDestroyTime() < 0) {
+                // Unbreakable terrain (bedrock-like dimension walls) must not become a slab players can mine.
+                LOGGER.warn("TerraSlabs: source block {} is unbreakable; no slab for it", source.source());
+                continue;
+            }
+            String existing = PREFER_EXISTING.get(source.source().toString());
+            if (existing != null && ForgeRegistries.BLOCKS.containsKey(new ResourceLocation(existing))) {
+                REUSE_ACTIVE.put(source.source().toString(), existing);
+                continue;
+            }
+            TerrainSlabBlock slab = create(source, sourceBlock);
+            helper.register(slabId(source.source()), slab);
+            REGISTERED.add(slab);
+            BY_SOURCE.put(sourceBlock, slab);
+        }
+        return missing;
+    }
+
+    /** Runs once, after the last slab is registered. */
+    private static void finishBlocks(List<SlabSource> missing) {
+        for (SlabSource source : missing) {
+            LOGGER.warn("TerraSlabs: source block {} does not exist; no slab for it", source.source());
+        }
+        for (TerrainSlabBlock slab : REGISTERED) {
+            slab.resolveLinks();
+        }
+        LOGGER.info("TerraSlabs: registered {} terrain slabs", REGISTERED.size());
+    }
+
+    /** The event bus of the last mod that registers after TerraSlabs, or null when none does. */
+    @Nullable
+    private static IEventBus lastModBus() {
+        IEventBus[] last = new IEventBus[1];
+        boolean[] after = new boolean[1];
+        ModList.get().forEachModInOrder(mod -> {
+            if (mod.getModId().equals(TerraSlabs.MOD_ID)) {
+                after[0] = true;
+            } else if (after[0] && mod instanceof FMLModContainer container) {
+                last[0] = container.getEventBus();
+            }
+        });
+        return last[0];
+    }
+
     private static TerrainSlabBlock create(SlabSource source, Block sourceBlock) {
-        BlockBehaviour.Properties properties = BlockBehaviour.Properties.copy(sourceBlock);
+        BlockState sourceState = sourceBlock.defaultBlockState();
+        // These can read properties only the source block has (redstone ore's lit), which fails on a slab state.
+        int light = sourceState.getLightEmission();
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.copy(sourceBlock)
+                .lightLevel(state -> light)
+                .mapColor(sourceBlock.defaultMapColor())
+                .emissiveRendering((state, level, pos) -> sourceState.emissiveRendering(level, pos))
+                .hasPostProcess((state, level, pos) -> sourceState.hasPostProcess(level, pos));
         if (source.kind() == SlabSource.Kind.FARMLAND) {
             return new FarmlandSlabBlock(source, sourceBlock, properties.randomTicks());
         }
@@ -302,10 +352,47 @@ public final class SlabSources {
         return new ResourceLocation(TerraSlabs.MOD_ID, path + "_slab");
     }
 
+    /** What a new extra_sources.json contains. Gson reads // comments in this file (JsonParser is always lenient). */
+    private static final String EXTRA_SOURCES_TEMPLATE = """
+            // TerraSlabs: extra slab sources
+            //
+            // Every block listed here gets its own terrain slab. The slab generates wherever that block forms a one-block step
+            // in the terrain, in any dimension. Use it for terrain blocks of mods TerraSlabs does not support out of the box.
+            // Full guide: https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md
+            //
+            // SYNTAX
+            // One { } entry per block, between the [ and ] at the bottom. Put a comma after every entry except the last.
+            // Lines that start with // are comments and are ignored.
+            //
+            //   "source"    Required. The id of the full block, "modid:block_name". In game, press F3 and look at the block:
+            //               its id is on the right, under "Targeted Block".
+            //   "tool"      "shovel", "pickaxe", "axe" or "hoe": what mines the slab. Left out, it follows the block's sound.
+            //   "cover"     true for grass-like blocks, a top layer over another block. Needs "partner".
+            //   "partner"   The block under the cover, such as dirt under grass. The cover turns into it when smothered.
+            //   "spreads"   true if the cover spreads onto its partner, as grass does onto dirt.
+            //   "tills_to"  The block a hoe turns the slab into, such as "minecraft:farmland". That block needs a slab too.
+            //
+            // EXAMPLE (made-up ids)
+            // [
+            //   { "source": "examplemod:red_clay" },
+            //   { "source": "examplemod:rich_dirt", "tool": "shovel", "tills_to": "minecraft:farmland" },
+            //   { "source": "examplemod:rich_grass_block", "cover": true, "partner": "examplemod:rich_dirt", "spreads": true }
+            // ]
+            //
+            // GOOD TO KNOW
+            // - Restart the game after editing. The server and every player need the same entries.
+            // - In existing worlds, slabs only generate in new chunks.
+            // - Removing an entry removes its slabs from your worlds.
+            // - Entries for mods that are not installed are ignored.
+            // - If a slab is missing, search latest.log for "TerraSlabs".
+            [
+            ]
+            """;
+
     /**
-     * config/terraslabs/extra_sources.json: a list of {"source": "mod:block"} objects, with optional "cover": true,
-     * "partner": "mod:block", "spreads": true, "tool": "shovel|pickaxe|axe|hoe" and "tills_to": "mod:block". The source's mod must load before
-     * TerraSlabs registers its blocks; entries whose block does not exist yet are skipped with a warning.
+     * config/SolConfig/terraslabs/extra_sources.json: a list of {"source": "mod:block"} objects, with optional "cover": true,
+     * "partner": "mod:block", "spreads": true, "tool": "shovel|pickaxe|axe|hoe" and "tills_to": "mod:block" (guide in
+     * .github/extra-sources.md). The order mods load in does not matter; entries whose block does not exist are skipped with a warning.
      */
     private static List<SlabSource> readExtraSources() {
         Path file = LegacyConfigs.migratedConfigFile("extra_sources.json");
@@ -313,7 +400,12 @@ public final class SlabSources {
         try {
             if (!Files.exists(file)) {
                 Files.createDirectories(file.getParent());
-                Files.writeString(file, "[]\n");
+                Files.writeString(file, EXTRA_SOURCES_TEMPLATE);
+                return result;
+            }
+            if (Files.size(file) < 16 && Files.readString(file).strip().equals("[]")) {
+                // Untouched file from 0.6.1 or older: same empty list, now with the explanation.
+                Files.writeString(file, EXTRA_SOURCES_TEMPLATE);
                 return result;
             }
             JsonArray array;

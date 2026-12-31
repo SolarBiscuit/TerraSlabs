@@ -4,6 +4,24 @@ TerraSlabs changelog (formerly RatSlabs)
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
 
+0.6.3 (2026-12-30)
+- Fixed: the game could fail to start when extra_sources.json listed a block whose light depends on its own state, such as
+  redstone ore or Regions Unexplored's ashen dirt. The slab now takes the light and map colour of the block's default state.
+
+0.6.2 (2026-12-30)
+extra_sources.json now explains itself.
+- New: the file starts with a comment on what it does, its syntax and an example. A file that is still an empty list gets
+  the comment too; a file with entries is left alone.
+- New: a full guide on GitHub (.github/extra-sources.md) with every key, how to find block ids, fixes for common problems
+  and example entries for several mods. The README links to it.
+
+0.6.1 (2026-12-30)
+Blocks from any mod can now be added in extra_sources.json.
+- Fixed: entries in extra_sources.json were skipped ("not registered (yet)" in the log) when their mod registered its
+  blocks after TerraSlabs, as Oh The Biomes We've Gone and Immersive Weathering do. The order mods load in no longer
+  matters. Only a block that does not exist is skipped now, still with a warning.
+- README: the format of extra_sources.json, with an example.
+
 0.6.0 (2026-12-16)
 Cave slabs, plants on generated slabs, more blocks on slabs, and a much larger config (now in config/SolConfig/terraslabs/).
 - New: cave floors in the Overworld and other open-sky dimensions get slabs (worldgen.caves.floors, on by default),
