@@ -3,6 +3,7 @@ package com.solarbiscuit.terraslabs.slab;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.solarbiscuit.terraslabs.TerraSlabs;
@@ -25,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -237,7 +237,7 @@ public final class SlabSources {
     public static void register(RegisterEvent event) {
         event.register(ForgeRegistries.Keys.BLOCKS, helper -> {
             List<SlabSource> sources = new ArrayList<>(BUILT_IN);
-            sources.addAll(readExtraSources());
+            sources.addAll(readExtraSources(LegacyConfigs.migratedConfigFile("extra_sources.json")));
             Map<String, SlabSource> seen = new LinkedHashMap<>();
             for (SlabSource source : sources) {
                 seen.putIfAbsent(source.source().toString(), source);
@@ -352,50 +352,55 @@ public final class SlabSources {
         return new ResourceLocation(TerraSlabs.MOD_ID, path + "_slab");
     }
 
-    /** What a new extra_sources.json contains. Gson reads // comments in this file (JsonParser is always lenient). */
+    /** What a new extra_sources.json contains: strict JSON, so explanations are values of keys that start with _. */
     private static final String EXTRA_SOURCES_TEMPLATE = """
-            // TerraSlabs: extra slab sources
-            //
-            // Every block listed here gets its own terrain slab. The slab generates wherever that block forms a one-block step
-            // in the terrain, in any dimension. Use it for terrain blocks of mods TerraSlabs does not support out of the box.
-            // Full guide: https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md
-            //
-            // SYNTAX
-            // One { } entry per block, between the [ and ] at the bottom. Put a comma after every entry except the last.
-            // Lines that start with // are comments and are ignored.
-            //
-            //   "source"    Required. The id of the full block, "modid:block_name". In game, press F3 and look at the block:
-            //               its id is on the right, under "Targeted Block".
-            //   "tool"      "shovel", "pickaxe", "axe" or "hoe": what mines the slab. Left out, it follows the block's sound.
-            //   "cover"     true for grass-like blocks, a top layer over another block. Needs "partner".
-            //   "partner"   The block under the cover, such as dirt under grass. The cover turns into it when smothered.
-            //   "spreads"   true if the cover spreads onto its partner, as grass does onto dirt.
-            //   "tills_to"  The block a hoe turns the slab into, such as "minecraft:farmland". That block needs a slab too.
-            //
-            // EXAMPLE (made-up ids)
-            // [
-            //   { "source": "examplemod:red_clay" },
-            //   { "source": "examplemod:rich_dirt", "tool": "shovel", "tills_to": "minecraft:farmland" },
-            //   { "source": "examplemod:rich_grass_block", "cover": true, "partner": "examplemod:rich_dirt", "spreads": true }
-            // ]
-            //
-            // GOOD TO KNOW
-            // - Restart the game after editing. The server and every player need the same entries.
-            // - In existing worlds, slabs only generate in new chunks.
-            // - Removing an entry removes its slabs from your worlds.
-            // - Entries for mods that are not installed are ignored.
-            // - If a slab is missing, search latest.log for "TerraSlabs".
-            [
-            ]
+            {
+              "_comment": [
+                "TerraSlabs: extra slab sources",
+                "",
+                "Every block listed under sources (at the bottom) gets its own terrain slab. The slab generates wherever that",
+                "block forms a one-block step in the terrain, in any dimension. Use it for terrain blocks of mods TerraSlabs",
+                "does not support out of the box.",
+                "Full guide: https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md",
+                "",
+                "KEYS OF AN ENTRY",
+                "source:   Required. The id of the full block, modid:block_name. In game, press F3 and look at the block: its id",
+                "          is on the right, under Targeted Block.",
+                "tool:     shovel, pickaxe, axe or hoe: what mines the slab. Left out, it follows the block's sound.",
+                "cover:    true for grass-like blocks, a top layer over another block. Needs partner.",
+                "partner:  The block under the cover, such as dirt under grass. The cover turns into it when smothered.",
+                "spreads:  true if the cover spreads onto its partner, as grass does onto dirt.",
+                "tills_to: The block a hoe turns the slab into, such as minecraft:farmland. That block needs a slab too.",
+                "",
+                "GOOD TO KNOW",
+                "- Put a comma after every entry except the last.",
+                "- Keys that start with _ are ignored, so you can add a _comment of your own to any entry.",
+                "- Restart the game after editing. The server and every player need the same entries.",
+                "- In existing worlds, slabs only generate in new chunks.",
+                "- Removing an entry removes its slabs from your worlds.",
+                "- Entries for mods that are not installed are ignored.",
+                "- If a slab is missing, search latest.log for TerraSlabs."
+              ],
+              "_example": [
+                { "source": "examplemod:red_clay" },
+                { "source": "examplemod:rich_dirt", "tool": "shovel", "tills_to": "minecraft:farmland" },
+                { "source": "examplemod:rich_grass_block", "cover": true, "partner": "examplemod:rich_dirt", "spreads": true }
+              ],
+              "sources": [
+              ]
+            }
             """;
+    /** Hash of the // comment file that 0.6.2 to 0.6.4 wrote, to replace it when nobody has edited it. */
+    private static final int OLD_TEMPLATE_HASH = -1805841730;
 
     /**
-     * config/SolConfig/terraslabs/extra_sources.json: a list of {"source": "mod:block"} objects, with optional "cover": true,
-     * "partner": "mod:block", "spreads": true, "tool": "shovel|pickaxe|axe|hoe" and "tills_to": "mod:block" (guide in
-     * .github/extra-sources.md). The order mods load in does not matter; entries whose block does not exist are skipped with a warning.
+     * config/SolConfig/terraslabs/extra_sources.json: an object whose "sources" list holds {"source": "mod:block"} objects, with
+     * optional "cover": true, "partner": "mod:block", "spreads": true, "tool": "shovel|pickaxe|axe|hoe" and "tills_to":
+     * "mod:block" (guide in .github/extra-sources.md). Also reads the bare list, with or without // comments, of 0.6.4 and older.
+     * The order mods load in does not matter; entries whose block does not exist are skipped with a warning. Public for the
+     * game tests.
      */
-    private static List<SlabSource> readExtraSources() {
-        Path file = LegacyConfigs.migratedConfigFile("extra_sources.json");
+    public static List<SlabSource> readExtraSources(Path file) {
         List<SlabSource> result = new ArrayList<>();
         try {
             if (!Files.exists(file)) {
@@ -403,17 +408,22 @@ public final class SlabSources {
                 Files.writeString(file, EXTRA_SOURCES_TEMPLATE);
                 return result;
             }
-            if (Files.size(file) < 16 && Files.readString(file).strip().equals("[]")) {
-                // Untouched file from 0.6.1 or older: same empty list, now with the explanation.
+            String text = Files.readString(file);
+            if (text.strip().equals("[]") || text.replace("\r\n", "\n").hashCode() == OLD_TEMPLATE_HASH) {
+                // Untouched file of an older version: still no entries, now with the current explanation.
                 Files.writeString(file, EXTRA_SOURCES_TEMPLATE);
                 return result;
             }
-            JsonArray array;
-            try (Reader reader = Files.newBufferedReader(file)) {
-                array = JsonParser.parseReader(reader).getAsJsonArray();
+            JsonElement root = JsonParser.parseString(text);
+            if (root.isJsonObject() && !root.getAsJsonObject().has("sources")) {
+                throw new JsonParseException("there is no \"sources\" list");
             }
+            JsonArray array = root.isJsonObject() ? root.getAsJsonObject().getAsJsonArray("sources") : root.getAsJsonArray();
             for (JsonElement element : array) {
                 JsonObject o = element.getAsJsonObject();
+                if (o.size() > 0 && o.keySet().stream().allMatch(key -> key.startsWith("_"))) {
+                    continue; // only a comment
+                }
                 ResourceLocation source = new ResourceLocation(o.get("source").getAsString());
                 boolean cover = o.has("cover") && o.get("cover").getAsBoolean();
                 ResourceLocation partner = o.has("partner") ? new ResourceLocation(o.get("partner").getAsString()) : null;

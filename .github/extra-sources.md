@@ -2,20 +2,22 @@
 
 TerraSlabs supports vanilla and a number of mods out of the box. For any other mod, list its terrain blocks in `extra_sources.json`. Each block you list gets its own slab, which generates wherever that block forms a one-block step in the terrain, in any dimension.
 
-This needs **TerraSlabs 0.6.3 or newer** as I didn't properly set it up until 0.7 and <0.6.2 never shipped with it. Older versions skip the blocks of some mods, such as Oh The Biomes We've Gone and Immersive Weathering, even when the file is correct.
+This needs **TerraSlabs 0.6.5 or newer** as I didn't properly set it up until 0.7 and <0.6.2 never shipped with it. Older versions skip the blocks of some mods, such as Oh The Biomes We've Gone and Immersive Weathering, even when the file is correct.
 
 ## Quick start
 
 1. Start the game once with TerraSlabs installed, then close it.
 2. Open `config/SolConfig/terraslabs/extra_sources.json` in a text editor. The file starts with a short version of this guide.
-3. Add one entry per block between the `[` and `]` at the bottom:
+3. Add one entry per block to the `sources` list at the bottom. You can keep or delete the `_comment` and `_example` above it:
 
    ```json
-   [
-     { "source": "biomeswevegone:white_sand" },
-     { "source": "biomeswevegone:lush_dirt", "tool": "shovel" },
-     { "source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true }
-   ]
+   {
+     "sources": [
+       { "source": "biomeswevegone:white_sand" },
+       { "source": "biomeswevegone:lush_dirt", "tool": "shovel" },
+       { "source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true }
+     ]
+   }
    ```
 
 4. Save, start the game and explore new terrain. Slabs never appear in chunks that already exist.
@@ -71,7 +73,13 @@ To keep a slab for building but stop it from generating, add its source block to
 ## Writing the file
 
 - Place a comma after every entry except the last one. Ids and tool names are in quotes. Write `true` without quotes.
-- Lines that start with `//` are comments. TerraSlabs ignores them (pretty much markdown rules).
+- The file is plain JSON, which has no comments. Keys that start with `_` are ignored instead, so you can write notes in the file or in an entry:
+
+  ```json
+  { "_comment": "Beaches", "source": "biomeswevegone:white_sand" }
+  ```
+
+- Files from 0.6.4 and older, a bare `[ ]` list with or without `//` comments, still work.
 
 ## If a slab is missing
 
@@ -81,7 +89,7 @@ Search `logs/latest.log` for `TerraSlabs`:
 |---|---|
 | `source block ... does not exist; no slab for it` | The id is misspelled, or the mod no longer has that block |
 | `source block ... is unbreakable; no slab for it` | Unbreakable blocks can't have a slab |
-| `could not read ... extra_sources.json` | There is a mistake in the file. A missing comma or quote skips the whole file. A comma after the last entry, or an entry without `source`, skips everything from that point on |
+| `could not read ... extra_sources.json` | There is a mistake in the file. A missing comma or quote, or no `sources` list, skips the whole file. A comma after the last entry, or an entry without `source`, skips everything from that point on |
 
 No message at all?
 
@@ -100,16 +108,18 @@ Oh The Biomes We've Gone, Immersive Weathering, Regions Unexplored, Allthemodium
 <summary>Show the list (8 blocks)</summary>
 
 ```json
-[
-  {"source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true, "tool": "shovel"},
-  {"source": "biomeswevegone:lush_dirt", "tool": "shovel"},
-  {"source": "immersive_weathering:silt", "tool": "shovel"},
-  {"source": "immersive_weathering:grassy_earthen_clay", "cover": true, "partner": "immersive_weathering:earthen_clay", "spreads": true, "tool": "shovel"},
-  {"source": "regions_unexplored:ashen_dirt", "tool": "shovel"},
-  {"source": "allthemodium:ancient_grass", "cover": true, "partner": "allthemodium:ancient_dirt", "spreads": true, "tool": "shovel"},
-  {"source": "tropicraft:purified_sand", "tool": "shovel"},
-  {"source": "sgjourney:sulfur_sand", "tool": "shovel"}
-]
+{
+  "sources": [
+    {"source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true, "tool": "shovel"},
+    {"source": "biomeswevegone:lush_dirt", "tool": "shovel"},
+    {"source": "immersive_weathering:silt", "tool": "shovel"},
+    {"source": "immersive_weathering:grassy_earthen_clay", "cover": true, "partner": "immersive_weathering:earthen_clay", "spreads": true, "tool": "shovel"},
+    {"source": "regions_unexplored:ashen_dirt", "tool": "shovel"},
+    {"source": "allthemodium:ancient_grass", "cover": true, "partner": "allthemodium:ancient_dirt", "spreads": true, "tool": "shovel"},
+    {"source": "tropicraft:purified_sand", "tool": "shovel"},
+    {"source": "sgjourney:sulfur_sand", "tool": "shovel"}
+  ]
+}
 ```
 
 </details>

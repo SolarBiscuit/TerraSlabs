@@ -4,6 +4,11 @@ TerraSlabs changelog (formerly RatSlabs)
 ## Before each jar rebuild: bump mod_version in gradle.properties (+0.0.1 per change, +0.1.0 for 500+ changed
 ## lines, +1.0.0 only on request) and prepend an entry here.
 
+0.6.5 (2026-12-31)
+- Changed: extra_sources.json is now strictly valid JSON. The explanation moved from // comments to "_comment" and "_example"
+  keys, and entries go in a "sources" list. Keys that start with _ are ignored, in the file and in entries.
+- Files from 0.6.4 and older still load. One without any changes is replaced by the new version; one you edited is left alone.
+
 0.6.4 (2026-12-30)
 - Fixed: creating a world or exploring new terrain could hang forever ("Preparing spawn area" stuck at one percentage)
   when a new chunk held pointed dripstone. Other plants and decorations that can sit on slabs could cause it too. The light

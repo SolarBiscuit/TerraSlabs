@@ -1,9 +1,13 @@
 package com.solarbiscuit.terraslabs;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.solarbiscuit.terraslabs.legacy.LegacyIds;
 import com.solarbiscuit.terraslabs.mixed.MixedSlabBlockEntity;
 import com.solarbiscuit.terraslabs.pack.GeneratedContent;
+import com.solarbiscuit.terraslabs.slab.SlabSource;
+import com.solarbiscuit.terraslabs.slab.SlabSources;
 import com.solarbiscuit.terraslabs.support.SlabSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,6 +43,11 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.slf4j.Logger;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -458,5 +467,46 @@ public final class TerraSlabsGameTests {
             throw new IllegalStateException(e);
         }
         throw new IllegalStateException("unreachable");
+    }
+
+    /** extra_sources.json: the file the mod writes is strict JSON, untouched old files are replaced, edited ones only read. */
+    @GameTest(template = "empty")
+    public static void extraSourcesFileFormats(GameTestHelper helper) {
+        try {
+            Path dir = Files.createTempDirectory("terraslabs-test");
+            Path file = dir.resolve("extra_sources.json");
+            helper.assertTrue(SlabSources.readExtraSources(file).isEmpty(), "a new file has entries");
+            String template = Files.readString(file);
+            // Unlike JsonParser, a type adapter is strict: comments and trailing commas fail.
+            JsonObject json = new Gson().getAdapter(JsonObject.class).fromJson(template);
+            helper.assertTrue(json.has("_comment") && json.getAsJsonArray("sources").isEmpty(), "unexpected content in a new file");
+
+            Files.writeString(file, "[]\n");
+            helper.assertTrue(SlabSources.readExtraSources(file).isEmpty() && Files.readString(file).equals(template), "[] was not replaced");
+
+            String entries = """
+                    { "_comment": "only a comment" },
+                    { "_comment": "sand", "source": "a:sand" },
+                    { "source": "a:grass", "cover": true, "partner": "a:dirt", "spreads": true, "tool": "shovel", "tills_to": "minecraft:farmland" }
+                    """;
+            int sources = template.lastIndexOf('[') + 1;
+            String[] edited = {
+                    template.substring(0, sources) + entries + template.substring(sources),
+                    "[" + entries + "]",
+                    "// an old comment\n[\n// another\n" + entries + "]"
+            };
+            for (String text : edited) {
+                Files.writeString(file, text);
+                List<SlabSource> read = SlabSources.readExtraSources(file);
+                helper.assertTrue(read.size() == 2 && read.get(0).source().toString().equals("a:sand") && read.get(1).cover()
+                        && read.get(1).spreads() && read.get(1).tool() == SlabSource.Tool.SHOVEL, "wrong entries " + read + " from " + text);
+                helper.assertTrue(Files.readString(file).equals(text), "an edited file was changed");
+            }
+            Files.delete(file);
+            Files.delete(dir);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        helper.succeed();
     }
 }

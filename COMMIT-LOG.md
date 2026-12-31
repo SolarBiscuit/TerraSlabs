@@ -2,6 +2,18 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## 0.6.5: 2026-12-31
+```
+TerraSlabs 0.6.5: extra_sources.json is strictly valid JSON
+
+- The explanation is in "_comment" and "_example" keys instead of //
+  comments; entries go in a "sources" list. Keys that start with _ are
+  ignored.
+- Files from 0.6.4 and older still load. An unedited one is replaced by
+  the new version, an edited one is left alone.
+- New game test for the old and new file formats.
+```
+
 ## 0.6.4: 2026-12-30
 ```
 TerraSlabs 0.6.4: world generation no longer hangs on dripstone

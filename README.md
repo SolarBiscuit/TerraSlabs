@@ -140,13 +140,15 @@ All files live in `config/SolConfig/terraslabs/`, like other SolarBiscuit mods. 
 
 ### Adding blocks from other mods
 
-`config/SolConfig/terraslabs/extra_sources.json` is a list with one entry per full block. Only `source` is required:
+The `sources` list in `config/SolConfig/terraslabs/extra_sources.json` holds one entry per full block. Only `source` is required:
 
 ```json
-[
-  { "source": "biomeswevegone:white_sand" },
-  { "source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true }
-]
+{
+  "sources": [
+    { "source": "biomeswevegone:white_sand" },
+    { "source": "biomeswevegone:lush_grass_block", "cover": true, "partner": "biomeswevegone:lush_dirt", "spreads": true }
+  ]
+}
 ```
 
 **[Read the full guide](https://github.com/SolarBiscuit/TerraSlabs/blob/main/.github/extra-sources.md)** for every key, how to find block ids and fixes for common problems. The file itself also explains the syntax.
