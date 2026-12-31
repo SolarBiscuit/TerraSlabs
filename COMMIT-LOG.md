@@ -2,6 +2,11 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## Docs only: 2026-12-31, banner (no new jar)
+```
+README banner says LGPL-3.0 instead of MIT
+```
+
 ## Docs only: 2026-12-31 (no new jar)
 ```
 Move the docs to the wiki and add a docs badge
